@@ -1,0 +1,19 @@
+class AppLogger:
+
+    def __init__(self, log_file: str):
+        ...
+
+    def info(self, message: str) -> None:
+        ...
+
+    def warning(self, message: str) -> None:
+        ...
+
+    def error(self, message: str) -> None:
+        ...
+
+    def log_worker(self, worker_id: int, message: str) -> None:
+        ...
+
+    def log_solution(self, solution_id: int) -> None:
+        ...
