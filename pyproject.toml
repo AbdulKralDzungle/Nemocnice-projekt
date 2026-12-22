@@ -1,0 +1,10 @@
+[project]
+name = "skolni-projekt"
+version = "0.1.0"
+description = "Školní Python projekt"
+requires-python = ">=3.10"
+dependencies = []
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
