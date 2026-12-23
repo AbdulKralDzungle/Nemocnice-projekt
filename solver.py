@@ -1,70 +1,61 @@
-
 from itertools import combinations
 
-from models import Assignment, Schedule, Hospital
+from models import Assignment, Hospital, Schedule
 
 
 class Solver:
+    """Hledá platné rozvrhy pro zadanou nemocnici."""
 
-    def __init__(self, hospital, constraints):
+    def __init__(self, hospital, constraints=None):
         """
-        Vstup:
-            hospital – nemocnice s lékaři a plánovanými směnami
-            constraints – seznam pravidel pro kontrolu rozpisu
-
-        Výstup:
-            Vytvoří solver pro hledání platných rozpisů.
+        Vstup: nemocnice a seznam omezení.
+        Výstup: vytvořený solver.
         """
-
         if not isinstance(hospital, Hospital):
-            raise TypeError("Musí být zadána platná nemocnice.")
+            raise TypeError("hospital musí být objekt Hospital.")
 
-        if not isinstance(constraints, list):
-            raise TypeError("Pravidla musí být zadána jako seznam.")
+        if constraints is None:
+            constraints = []
+
+        if not isinstance(constraints, (list, tuple)):
+            raise TypeError("constraints musí být seznam nebo tuple.")
+
+        for constraint in constraints:
+            if not callable(getattr(constraint, "is_valid", None)):
+                raise TypeError("Každé omezení musí mít metodu is_valid().")
+
+            if not callable(getattr(constraint, "is_complete", None)):
+                raise TypeError("Každé omezení musí mít metodu is_complete().")
 
         self.hospital = hospital
-        self.constraints = constraints
+        self.constraints = list(constraints)
         self.solutions_found = 0
 
     def find_solutions(self, max_solutions=None):
         """
-        Vstup:
-            max_solutions – maximální počet hledaných řešení,
-                            None znamená všechna řešení.
-
-        Výstup:
-            Postupně vrací nalezené platné rozpisy.
+        Vstup: volitelný maximální počet nalezených řešení.
+        Výstup: postupně vrací nalezené rozvrhy.
         """
-
         if max_solutions is not None:
-            if type(max_solutions) is not int or max_solutions < 1:
-                raise ValueError("Počet řešení musí být kladné celé číslo.")
+            if type(max_solutions) is not int:
+                raise TypeError("max_solutions musí být celé číslo nebo None.")
+
+            if max_solutions <= 0:
+                raise ValueError("max_solutions musí být větší než 0.")
 
         self.solutions_found = 0
 
-        empty_schedule = Schedule()
-
-        yield from self._search(empty_schedule, max_solutions)
+        return self._search(Schedule(), max_solutions)
 
     def _search(self, schedule, max_solutions):
         """
-        Vstup:
-            schedule – aktuálně vytvořená část rozpisu
-            max_solutions – maximální počet hledaných řešení
-
-        Výstup:
-            Postupně vrací rozpisy, které splňují všechna pravidla.
+        Prohledává možné přiřazení lékařů ke směnám.
         """
+        if max_solutions is not None:
+            if self.solutions_found >= max_solutions:
+                return
 
-        if (
-            max_solutions is not None
-            and self.solutions_found >= max_solutions
-        ):
-            return
-
-        # Jsou-li obsazeny všechny směny, zkontrolujeme celý rozpis.
         if len(schedule.assignments) == len(self.hospital.shifts):
-
             if not schedule.is_complete(self.hospital):
                 return
 
@@ -76,35 +67,38 @@ class Solver:
             yield schedule
             return
 
-        # Vybereme další směnu podle pořadí v nemocnici.
         shift = self.hospital.shifts[len(schedule.assignments)]
 
-        # Vyzkoušíme všechny možné kombinace lékařů pro směnu.
         for doctors in combinations(
             self.hospital.doctors,
             shift.required_doctors
         ):
             assignment = Assignment(shift, list(doctors))
 
-            # Ověříme, jestli nové přiřazení neporušuje pravidla.
-            valid = True
-
-            for constraint in self.constraints:
-                if not constraint.is_valid(
-                    schedule,
-                    assignment,
-                    self.hospital
-                ):
-                    valid = False
-                    break
-
-            if not valid:
+            if not self._is_assignment_valid(schedule, assignment):
                 continue
 
-            # Vytvoříme nový rozpis s přidanou směnou.
             new_schedule = Schedule(
                 schedule.assignments + [assignment]
             )
 
-            yield from self._search(new_schedule, max_solutions)
+            for solution in self._search(new_schedule, max_solutions):
+                yield solution
 
+                if max_solutions is not None:
+                    if self.solutions_found >= max_solutions:
+                        return
+
+    def _is_assignment_valid(self, schedule, assignment):
+        """
+        Ověří, zda nové přiřazení splňuje všechna omezení.
+        """
+        for constraint in self.constraints:
+            if not constraint.is_valid(
+                schedule,
+                assignment,
+                self.hospital
+            ):
+                return False
+
+        return True
