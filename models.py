@@ -1,26 +1,20 @@
 
-from enum import Enum, auto
 from datetime import date
+from enum import Enum, auto
 
 
 class ShiftType(Enum):
-    """Typ pracovní směny."""
-
     DAY = auto()
     NIGHT = auto()
 
 
 class SearchMode(Enum):
-    """Režim vyhledávání rozpisů."""
-
     UNLIMITED = auto()
     LIMIT = auto()
     TIMEOUT = auto()
 
 
 class RunStatus(Enum):
-    """Aktuální stav výpočtu."""
-
     IDLE = auto()
     RUNNING = auto()
     PAUSED = auto()
@@ -29,73 +23,52 @@ class RunStatus(Enum):
     FAILED = auto()
 
 
-def _validate_date(value, field_name):
-    """
-    Vstup:
-        value – datum ve formátu YYYY-MM-DD
-        field_name – název kontrolovaného údaje
+def _validate_id(value):
+    if type(value) is not int or value < 1:
+        raise ValueError("ID musí být kladné celé číslo.")
 
-    Výstup:
-        Vrátí platné datum, jinak vyvolá výjimku.
-    """
 
+def _validate_name(value):
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError("Jméno musí být neprázdný text.")
+
+
+def _validate_date(value):
     if not isinstance(value, str):
-        raise TypeError(f"{field_name} musí být text.")
+        raise TypeError("Datum musí být text.")
 
     try:
         parsed_date = date.fromisoformat(value)
     except ValueError:
-        raise ValueError(f"{field_name} musí být platné datum YYYY-MM-DD.")
+        raise ValueError("Datum musí být ve formátu YYYY-MM-DD.")
 
     if parsed_date.isoformat() != value:
-        raise ValueError(f"{field_name} musí být ve formátu YYYY-MM-DD.")
-
-    return value
+        raise ValueError("Datum musí být ve formátu YYYY-MM-DD.")
 
 
-def _validate_shift_types(values, default_values, field_name):
-    """
-    Vstup:
-        values – množina typů směn
-        default_values – výchozí množina při neuvedení hodnoty
-        field_name – název kontrolovaného údaje
-
-    Výstup:
-        Vrátí samostatnou množinu platných typů směn.
-    """
-
-    if values is None:
-        return default_values.copy()
-
-    if not isinstance(values, set):
+def _validate_string_set(value, field_name):
+    if not isinstance(value, set):
         raise TypeError(f"{field_name} musí být množina.")
 
-    for value in values:
-        if not isinstance(value, ShiftType):
-            raise TypeError(f"{field_name} obsahuje neplatný typ směny.")
-
-    return values.copy()
+    for item in value:
+        if not isinstance(item, str) or not item.strip():
+            raise ValueError(f"{field_name} musí obsahovat neprázdné texty.")
 
 
-def _shift_key(shift):
-    """
-    Vstup:
-        shift – objekt směny
+def _validate_positive_number(value, field_name, allow_none=False):
+    if allow_none and value is None:
+        return
 
-    Výstup:
-        Vrátí jednoznačnou kombinaci data a typu směny.
-    """
-
-    return shift.date, shift.shift_type
+    if type(value) is not int or value < 1:
+        raise ValueError(f"{field_name} musí být kladné celé číslo.")
 
 
 class Doctor:
-    """Uchovává informace o jednom lékaři."""
 
     def __init__(
         self,
-        doctor_id: int,
-        name: str,
+        id,
+        name,
         qualifications=None,
         unavailable_days=None,
         max_shifts=None,
@@ -105,87 +78,128 @@ class Doctor:
     ):
         """
         Vstup:
-            doctor_id – jedinečné kladné ID lékaře
+            id – jednoznačné ID lékaře
             name – jméno lékaře
             qualifications – množina kvalifikací
             unavailable_days – množina nedostupných dat
-            max_shifts – maximální počet služeb nebo None
+            max_shifts – maximální počet služeb
             min_shifts – minimální počet služeb
             allowed_shift_types – povolené typy směn
             preferred_shifts – preferované typy směn
 
         Výstup:
-            Vytvoří objekt lékaře.
+            Vytvoří lékaře s ověřenými údaji.
         """
 
-        if type(doctor_id) is not int or doctor_id < 1:
-            raise ValueError("ID lékaře musí být kladné celé číslo.")
-
-        if not isinstance(name, str) or not name.strip():
-            raise ValueError("Jméno lékaře nesmí být prázdné.")
-
-        if qualifications is None:
-            qualifications = set()
-
-        if not isinstance(qualifications, set):
-            raise TypeError("Kvalifikace musí být množina.")
-
-        for qualification in qualifications:
-            if not isinstance(qualification, str) or not qualification.strip():
-                raise ValueError("Kvalifikace musí být neprázdný text.")
-
-        if unavailable_days is None:
-            unavailable_days = set()
-
-        if not isinstance(unavailable_days, set):
-            raise TypeError("Nedostupné dny musí být množina.")
-
-        for unavailable_day in unavailable_days:
-            _validate_date(unavailable_day, "Nedostupný den")
-
-        if type(min_shifts) is not int or min_shifts < 0:
-            raise ValueError("Minimální počet služeb musí být nezáporné číslo.")
-
-        if max_shifts is not None:
-            if type(max_shifts) is not int or max_shifts < 0:
-                raise ValueError("Maximální počet služeb musí být nezáporné číslo.")
-
-            if min_shifts > max_shifts:
-                raise ValueError("Minimum služeb nesmí být větší než maximum.")
-
-        allowed_shift_types = _validate_shift_types(
-            allowed_shift_types,
-            set(ShiftType),
-            "Povolené směny"
-        )
-
-        preferred_shifts = _validate_shift_types(
-            preferred_shifts,
-            set(),
-            "Preferované směny"
-        )
-
-        if not preferred_shifts.issubset(allowed_shift_types):
-            raise ValueError("Preferovaná směna musí být zároveň povolená.")
-
-        self.id = doctor_id
-        self.name = name.strip()
-        self.qualifications = qualifications.copy()
-        self.unavailable_days = unavailable_days.copy()
+        self.id = id
+        self.name = name
+        self.qualifications = qualifications if qualifications is not None else set()
+        self.unavailable_days = unavailable_days if unavailable_days is not None else set()
         self.max_shifts = max_shifts
         self.min_shifts = min_shifts
-        self.allowed_shift_types = allowed_shift_types
-        self.preferred_shifts = preferred_shifts
+        self.allowed_shift_types = (
+            allowed_shift_types
+            if allowed_shift_types is not None
+            else {ShiftType.DAY, ShiftType.NIGHT}
+        )
+        self.preferred_shifts = preferred_shifts if preferred_shifts is not None else set()
+
+    @property
+    def id(self):
+        return self._id
+
+    @id.setter
+    def id(self, value):
+        _validate_id(value)
+        self._id = value
+
+    @property
+    def name(self):
+        return self._name
+
+    @name.setter
+    def name(self, value):
+        _validate_name(value)
+        self._name = value
+
+    @property
+    def qualifications(self):
+        return self._qualifications
+
+    @qualifications.setter
+    def qualifications(self, value):
+        _validate_string_set(value, "Kvalifikace")
+        self._qualifications = value.copy()
+
+    @property
+    def unavailable_days(self):
+        return self._unavailable_days
+
+    @unavailable_days.setter
+    def unavailable_days(self, value):
+        if not isinstance(value, set):
+            raise TypeError("Nedostupné dny musí být množina.")
+
+        for current_date in value:
+            _validate_date(current_date)
+
+        self._unavailable_days = value.copy()
+
+    @property
+    def max_shifts(self):
+        return self._max_shifts
+
+    @max_shifts.setter
+    def max_shifts(self, value):
+        _validate_positive_number(value, "Maximální počet služeb", True)
+        self._max_shifts = value
+
+    @property
+    def min_shifts(self):
+        return self._min_shifts
+
+    @min_shifts.setter
+    def min_shifts(self, value):
+        if type(value) is not int or value < 0:
+            raise ValueError("Minimální počet služeb nesmí být záporný.")
+        self._min_shifts = value
+
+    @property
+    def allowed_shift_types(self):
+        return self._allowed_shift_types
+
+    @allowed_shift_types.setter
+    def allowed_shift_types(self, value):
+        if not isinstance(value, set):
+            raise TypeError("Povolené směny musí být množina.")
+
+        if not all(isinstance(item, ShiftType) for item in value):
+            raise TypeError("Povolené směny musí obsahovat typ ShiftType.")
+
+        self._allowed_shift_types = value.copy()
+
+    @property
+    def preferred_shifts(self):
+        return self._preferred_shifts
+
+    @preferred_shifts.setter
+    def preferred_shifts(self, value):
+        if not isinstance(value, set):
+            raise TypeError("Preferované směny musí být množina.")
+
+        if not all(isinstance(item, ShiftType) for item in value):
+            raise TypeError("Preferované směny musí obsahovat typ ShiftType.")
+
+        self._preferred_shifts = value.copy()
 
 
 class Shift:
-    """Uchovává informace o jedné plánované směně."""
 
     def __init__(
         self,
-        date: str,
-        shift_type: ShiftType,
-        required_doctors: int,
+        date,
+        shift_type,
+        required_doctors,
         required_qualifications=None
     ):
         """
@@ -196,75 +210,108 @@ class Shift:
             required_qualifications – požadované kvalifikace
 
         Výstup:
-            Vytvoří objekt směny.
+            Vytvoří směnu s ověřenými údaji.
         """
-
-        _validate_date(date, "Datum směny")
-
-        if not isinstance(shift_type, ShiftType):
-            raise TypeError("Neplatný typ směny.")
-
-        if type(required_doctors) is not int or required_doctors < 1:
-            raise ValueError("Počet lékařů musí být kladné celé číslo.")
-
-        if required_qualifications is None:
-            required_qualifications = set()
-
-        if not isinstance(required_qualifications, set):
-            raise TypeError("Požadované kvalifikace musí být množina.")
-
-        for qualification in required_qualifications:
-            if not isinstance(qualification, str) or not qualification.strip():
-                raise ValueError("Kvalifikace musí být neprázdný text.")
 
         self.date = date
         self.shift_type = shift_type
         self.required_doctors = required_doctors
-        self.required_qualifications = required_qualifications.copy()
+        self.required_qualifications = (
+            required_qualifications
+            if required_qualifications is not None
+            else set()
+        )
+
+    @property
+    def date(self):
+        return self._date
+
+    @date.setter
+    def date(self, value):
+        _validate_date(value)
+        self._date = value
+
+    @property
+    def shift_type(self):
+        return self._shift_type
+
+    @shift_type.setter
+    def shift_type(self, value):
+        if not isinstance(value, ShiftType):
+            raise TypeError("Typ směny musí být ShiftType.")
+        self._shift_type = value
+
+    @property
+    def required_doctors(self):
+        return self._required_doctors
+
+    @required_doctors.setter
+    def required_doctors(self, value):
+        _validate_positive_number(value, "Počet lékařů")
+        self._required_doctors = value
+
+    @property
+    def required_qualifications(self):
+        return self._required_qualifications
+
+    @required_qualifications.setter
+    def required_qualifications(self, value):
+        _validate_string_set(value, "Požadované kvalifikace")
+        self._required_qualifications = value.copy()
 
 
 class Assignment:
-    """Spojuje jednu směnu s přiřazenými lékaři."""
 
-    def __init__(self, shift: Shift, doctors=None):
+    def __init__(self, shift, doctors=None):
         """
         Vstup:
-            shift – směna, ke které se přiřazují lékaři
+            shift – směna, která má být obsazena
             doctors – seznam přiřazených lékařů
 
         Výstup:
             Vytvoří přiřazení lékařů ke směně.
         """
 
-        if not isinstance(shift, Shift):
-            raise TypeError("Musí být zadána platná směna.")
+        self.shift = shift
+        self.doctors = doctors if doctors is not None else []
 
-        if doctors is None:
-            doctors = []
+    @property
+    def shift(self):
+        return self._shift
 
-        if not isinstance(doctors, list):
+    @shift.setter
+    def shift(self, value):
+        if not isinstance(value, Shift):
+            raise TypeError("Přiřazení musí obsahovat platnou směnu.")
+        self._shift = value
+
+    @property
+    def doctors(self):
+        return self._doctors
+
+    @doctors.setter
+    def doctors(self, value):
+        if not isinstance(value, list):
             raise TypeError("Lékaři musí být zadáni jako seznam.")
 
         doctor_ids = set()
 
-        for doctor in doctors:
+        for doctor in value:
             if not isinstance(doctor, Doctor):
-                raise TypeError("Seznam obsahuje neplatného lékaře.")
+                raise TypeError("Seznam může obsahovat pouze lékaře.")
 
             if doctor.id in doctor_ids:
-                raise ValueError("Jeden lékař nemůže být přiřazen dvakrát.")
+                raise ValueError("Lékař nesmí být přiřazen ke směně dvakrát.")
 
             doctor_ids.add(doctor.id)
 
-        if len(doctors) > shift.required_doctors:
+        if len(value) > self.shift.required_doctors:
             raise ValueError("Na směně je příliš mnoho lékařů.")
 
-        self.shift = shift
-        self.doctors = doctors.copy()
+        self._doctors = value.copy()
 
 
 class Schedule:
-    """Uchovává přiřazení lékařů ke všem plánovaným směnám."""
 
     def __init__(self, assignments=None):
         """
@@ -272,18 +319,23 @@ class Schedule:
             assignments – seznam existujících přiřazení
 
         Výstup:
-            Vytvoří rozpis a ověří všechna jeho přiřazení.
+            Vytvoří rozpis a ověří jeho přiřazení.
         """
 
-        if assignments is None:
-            assignments = []
+        self.assignments = assignments if assignments is not None else []
 
-        if not isinstance(assignments, list):
+    @property
+    def assignments(self):
+        return self._assignments
+
+    @assignments.setter
+    def assignments(self, value):
+        if not isinstance(value, list):
             raise TypeError("Přiřazení musí být zadána jako seznam.")
 
-        self.assignments = []
+        self._assignments = []
 
-        for assignment in assignments:
+        for assignment in value:
             self.add_assignment(assignment)
 
     def add_assignment(self, assignment):
@@ -292,27 +344,29 @@ class Schedule:
             assignment – nové přiřazení směny
 
         Výstup:
-            Přidá přiřazení do rozpisu.
-            Odmítne neplatný nebo již existující termín směny.
+            Přidá přiřazení do rozpisu nebo vyvolá výjimku,
+            pokud je směna již obsazena.
         """
 
         if not isinstance(assignment, Assignment):
-            raise TypeError("Musí být zadáno platné přiřazení.")
+            raise TypeError("Lze přidat pouze platné přiřazení.")
 
         for existing in self.assignments:
-            if _shift_key(existing.shift) == _shift_key(assignment.shift):
+            if (
+                existing.shift.date == assignment.shift.date
+                and existing.shift.shift_type == assignment.shift.shift_type
+            ):
                 raise ValueError("Tato směna již v rozpisu existuje.")
 
-        self.assignments.append(assignment)
+        self._assignments.append(assignment)
 
     def is_complete(self, hospital):
         """
         Vstup:
-            hospital – nemocnice obsahující všechny plánované směny
+            hospital – nemocnice s požadovanými směnami
 
         Výstup:
-            True, pokud jsou všechny směny obsazeny požadovaným
-            počtem lékařů. Jinak vrátí False.
+            True, pokud jsou všechny směny nemocnice v rozpisu.
         """
 
         if not isinstance(hospital, Hospital):
@@ -325,10 +379,10 @@ class Schedule:
             found = False
 
             for assignment in self.assignments:
-                if _shift_key(assignment.shift) == _shift_key(shift):
-                    if assignment.shift.required_doctors != shift.required_doctors:
-                        return False
-
+                if (
+                    assignment.shift.date == shift.date
+                    and assignment.shift.shift_type == shift.shift_type
+                ):
                     if len(assignment.doctors) != shift.required_doctors:
                         return False
 
@@ -346,7 +400,7 @@ class Schedule:
             doctor – lékař, jehož služby hledáme
 
         Výstup:
-            Vrátí seznam všech přiřazení obsahujících daného lékaře.
+            Seznam všech přiřazení, ve kterých lékař pracuje.
         """
 
         if not isinstance(doctor, Doctor):
@@ -358,82 +412,100 @@ class Schedule:
             for assigned_doctor in assignment.doctors:
                 if assigned_doctor.id == doctor.id:
                     result.append(assignment)
-                    break
 
         return result
 
 
 class Hospital:
-    """Uchovává lékaře a směny jedné nemocnice nebo oddělení."""
 
-    def __init__(self, name: str, doctors: list, shifts: list, planning_days: int):
+    def __init__(self, name, doctors, shifts, planning_days=None):
         """
         Vstup:
             name – název nemocnice nebo oddělení
             doctors – seznam lékařů
             shifts – seznam plánovaných směn
-            planning_days – počet plánovaných dnů
+            planning_days – počet plánovaných dní
 
         Výstup:
-            Vytvoří objekt nemocnice s ověřenými vstupními údaji.
+            Vytvoří nemocnici s ověřenými lékaři a směnami.
         """
 
-        if not isinstance(name, str) or not name.strip():
-            raise ValueError("Název nemocnice nesmí být prázdný.")
+        self.name = name
+        self.doctors = doctors
+        self.shifts = shifts
+        self.planning_days = planning_days
 
-        if not isinstance(doctors, list) or not isinstance(shifts, list):
-            raise TypeError("Lékaři a směny musí být zadáni jako seznamy.")
+    @property
+    def name(self):
+        return self._name
 
-        if type(planning_days) is not int or planning_days < 1:
-            raise ValueError("Počet plánovaných dnů musí být kladné celé číslo.")
+    @name.setter
+    def name(self, value):
+        _validate_name(value)
+        self._name = value
+
+    @property
+    def doctors(self):
+        return self._doctors
+
+    @doctors.setter
+    def doctors(self, value):
+        if not isinstance(value, list):
+            raise TypeError("Lékaři musí být zadáni jako seznam.")
 
         doctor_ids = set()
 
-        for doctor in doctors:
+        for doctor in value:
             if not isinstance(doctor, Doctor):
-                raise TypeError("Seznam obsahuje neplatného lékaře.")
+                raise TypeError("Nemocnice může obsahovat pouze lékaře.")
 
             if doctor.id in doctor_ids:
                 raise ValueError("ID lékařů musí být jedinečná.")
 
             doctor_ids.add(doctor.id)
 
+        self._doctors = value.copy()
+
+    @property
+    def shifts(self):
+        return self._shifts
+
+    @shifts.setter
+    def shifts(self, value):
+        if not isinstance(value, list):
+            raise TypeError("Směny musí být zadány jako seznam.")
+
         shift_keys = set()
-        dates = set()
 
-        for shift in shifts:
+        for shift in value:
             if not isinstance(shift, Shift):
-                raise TypeError("Seznam obsahuje neplatnou směnu.")
+                raise TypeError("Nemocnice může obsahovat pouze směny.")
 
-            key = _shift_key(shift)
+            key = (shift.date, shift.shift_type)
 
             if key in shift_keys:
-                raise ValueError("Stejná směna je zadána vícekrát.")
+                raise ValueError("Stejná směna nesmí být zadána dvakrát.")
 
             shift_keys.add(key)
-            dates.add(shift.date)
 
-        if len(dates) != planning_days:
-            raise ValueError("Počet různých dat neodpovídá plánovacímu období.")
+        self._shifts = value.copy()
 
-        for current_date in dates:
-            for shift_type in ShiftType:
-                if (current_date, shift_type) not in shift_keys:
-                    raise ValueError("Každý plánovaný den musí obsahovat denní i noční směnu.")
+    @property
+    def planning_days(self):
+        return self._planning_days
 
-        self.name = name.strip()
-        self.doctors = doctors.copy()
-        self.shifts = shifts.copy()
-        self.planning_days = planning_days
+    @planning_days.setter
+    def planning_days(self, value):
+        _validate_positive_number(value, "Počet plánovaných dní", True)
+        self._planning_days = value
 
 
 class SearchConfig:
-    """Uchovává nastavení vyhledávání platných rozpisů."""
 
     def __init__(
         self,
-        mode: SearchMode,
-        worker_count: int,
+        mode,
+        worker_count,
         solution_limit=None,
         timeout_seconds=None
     ):
@@ -445,41 +517,74 @@ class SearchConfig:
             timeout_seconds – časový limit v sekundách
 
         Výstup:
-            Vytvoří a ověří konfiguraci výpočtu.
+            Vytvoří konfiguraci vyhledávání s ověřenými hodnotami.
         """
 
-        if not isinstance(mode, SearchMode):
-            raise TypeError("Neplatný režim vyhledávání.")
-
-        if type(worker_count) is not int or worker_count < 1:
-            raise ValueError("Počet pracovníků musí být kladné celé číslo.")
-
-        if solution_limit is not None:
-            if type(solution_limit) is not int or solution_limit < 1:
-                raise ValueError("Limit řešení musí být kladné celé číslo.")
-
-        if timeout_seconds is not None:
-            if (
-                isinstance(timeout_seconds, bool)
-                or not isinstance(timeout_seconds, (int, float))
-                or not timeout_seconds > 0
-            ):
-                raise ValueError("Časový limit musí být kladné číslo.")
-
-        if mode == SearchMode.UNLIMITED:
-            if solution_limit is not None or timeout_seconds is not None:
-                raise ValueError("UNLIMITED nepoužívá limit ani časový limit.")
-
-        elif mode == SearchMode.LIMIT:
-            if solution_limit is None or timeout_seconds is not None:
-                raise ValueError("LIMIT vyžaduje pouze počet řešení.")
-
-        elif mode == SearchMode.TIMEOUT:
-            if timeout_seconds is None or solution_limit is not None:
-                raise ValueError("TIMEOUT vyžaduje pouze časový limit.")
-
-        self.mode = mode
-        self.worker_count = worker_count
         self.solution_limit = solution_limit
         self.timeout_seconds = timeout_seconds
+        self.worker_count = worker_count
+        self.mode = mode
+
+    @property
+    def mode(self):
+        return self._mode
+
+    @mode.setter
+    def mode(self, value):
+        if not isinstance(value, SearchMode):
+            raise TypeError("Režim musí být SearchMode.")
+
+        if value == SearchMode.LIMIT and self.solution_limit is None:
+            raise ValueError("Režim LIMIT vyžaduje počet řešení.")
+
+        if value == SearchMode.TIMEOUT and self.timeout_seconds is None:
+            raise ValueError("Režim TIMEOUT vyžaduje časový limit.")
+
+        self._mode = value
+
+    @property
+    def worker_count(self):
+        return self._worker_count
+
+    @worker_count.setter
+    def worker_count(self, value):
+        _validate_positive_number(value, "Počet pracovníků")
+        self._worker_count = value
+
+    @property
+    def solution_limit(self):
+        return self._solution_limit
+
+    @solution_limit.setter
+    def solution_limit(self, value):
+        _validate_positive_number(value, "Limit řešení", True)
+
+        if (
+            value is None
+            and getattr(self, "_mode", None) == SearchMode.LIMIT
+        ):
+            raise ValueError("Režim LIMIT vyžaduje počet řešení.")
+
+        self._solution_limit = value
+
+    @property
+    def timeout_seconds(self):
+        return self._timeout_seconds
+
+    @timeout_seconds.setter
+    def timeout_seconds(self, value):
+        if value is not None:
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                raise TypeError("Časový limit musí být číslo.")
+
+            if value <= 0:
+                raise ValueError("Časový limit musí být kladný.")
+
+        if (
+            value is None
+            and getattr(self, "_mode", None) == SearchMode.TIMEOUT
+        ):
+            raise ValueError("Režim TIMEOUT vyžaduje časový limit.")
+
+        self._timeout_seconds = value
 
