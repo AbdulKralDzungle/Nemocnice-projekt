@@ -1,0 +1,6 @@
+{
+  "mode": "LIMIT",
+  "worker_count": 2,
+  "solution_limit": 10,
+  "timeout_seconds": null
+}

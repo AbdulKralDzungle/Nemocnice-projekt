@@ -1,0 +1,67 @@
+{
+  "name": "Nemocnice",
+  "planning_days": 2,
+  "doctors": [
+    {
+      "id": 1,
+      "name": "Adam",
+      "qualifications": [
+        "chirurgie"
+      ],
+      "unavailable_days": [],
+      "max_shifts": 4,
+      "min_shifts": 0,
+      "allowed_shift_types": [
+        "DAY",
+        "NIGHT"
+      ],
+      "preferred_shifts": [
+        "DAY"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "Barbora",
+      "qualifications": [
+        "chirurgie"
+      ],
+      "unavailable_days": [
+        "2026-12-26"
+      ],
+      "max_shifts": 4,
+      "min_shifts": 0,
+      "allowed_shift_types": [
+        "DAY"
+      ],
+      "preferred_shifts": []
+    }
+  ],
+  "shifts": [
+    {
+      "date": "2026-12-25",
+      "shift_type": "DAY",
+      "required_doctors": 1,
+      "required_qualifications": [
+        "chirurgie"
+      ]
+    },
+    {
+      "date": "2026-12-25",
+      "shift_type": "NIGHT",
+      "required_doctors": 1,
+      "required_qualifications": []
+    },
+    {
+      "date": "2026-12-26",
+      "shift_type": "DAY",
+      "required_doctors": 1,
+      "required_qualifications": []
+    },
+    {
+      "date": "2026-12-26",
+      "shift_type": "NIGHT",
+      "required_doctors": 1,
+      "required_qualifications": []
+    }
+  ]
+}
