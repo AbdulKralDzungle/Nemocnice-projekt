@@ -60,9 +60,9 @@ class Solver:
 
         self._solutions_found = value
 
-    def find_solutions(self, max_solutions=None):
+    def find_solutions(self, max_solutions=None, initial_schedule=None):
         """
-        Vstup: volitelný maximální počet řešení.
+        Vstup: volitelný limit řešení a počáteční část rozvrhu.
         Výstup: postupně vrací nalezené rozvrhy.
         """
         if max_solutions is not None:
@@ -72,9 +72,46 @@ class Solver:
             if max_solutions <= 0:
                 raise ValueError("max_solutions musí být větší než 0.")
 
+        if initial_schedule is None:
+            initial_schedule = Schedule()
+
+        if not isinstance(initial_schedule, Schedule):
+            raise TypeError("initial_schedule musí být objekt Schedule.")
+
         self.solutions_found = 0
 
-        return self._search(Schedule(), max_solutions)
+        if len(initial_schedule.assignments) > len(self.hospital.shifts):
+            raise ValueError("Počáteční rozvrh obsahuje příliš mnoho směn.")
+
+        checked_schedule = Schedule()
+
+        for assignment in initial_schedule.assignments:
+            if not isinstance(assignment, Assignment):
+                raise TypeError("Rozvrh obsahuje neplatné přiřazení.")
+
+            expected_shift = self.hospital.shifts[
+                len(checked_schedule.assignments)
+            ]
+
+            if assignment.shift is not expected_shift:
+                raise ValueError("Směny v počátečním rozvrhu nejsou ve správném pořadí.")
+
+            if len(assignment.doctors) != expected_shift.required_doctors:
+                raise ValueError("Počáteční přiřazení nemá správný počet lékařů.")
+
+            for doctor in assignment.doctors:
+                if doctor not in self.hospital.doctors:
+                    raise ValueError("Přiřazení obsahuje neznámého lékaře.")
+
+            if not self._is_assignment_valid(checked_schedule, assignment):
+                return iter(())
+
+            checked_schedule = Schedule(
+                checked_schedule.assignments + [assignment]
+            )
+
+        return self._search(checked_schedule, max_solutions)
+
 
     def _search(self, schedule, max_solutions):
         """
