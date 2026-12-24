@@ -1,5 +1,4 @@
 from itertools import combinations
-
 from models import Assignment, Hospital, Schedule
 
 
@@ -11,29 +10,59 @@ class Solver:
         Vstup: nemocnice a seznam omezení.
         Výstup: vytvořený solver.
         """
-        if not isinstance(hospital, Hospital):
+        self.hospital = hospital
+        self.constraints = constraints
+        self.solutions_found = 0
+
+    @property
+    def hospital(self):
+        return self._hospital
+
+    @hospital.setter
+    def hospital(self, value):
+        if not isinstance(value, Hospital):
             raise TypeError("hospital musí být objekt Hospital.")
 
-        if constraints is None:
-            constraints = []
+        self._hospital = value
 
-        if not isinstance(constraints, (list, tuple)):
+    @property
+    def constraints(self):
+        return list(self._constraints)
+
+    @constraints.setter
+    def constraints(self, value):
+        if value is None:
+            value = []
+
+        if not isinstance(value, (list, tuple)):
             raise TypeError("constraints musí být seznam nebo tuple.")
 
-        for constraint in constraints:
+        for constraint in value:
             if not callable(getattr(constraint, "is_valid", None)):
                 raise TypeError("Každé omezení musí mít metodu is_valid().")
 
             if not callable(getattr(constraint, "is_complete", None)):
                 raise TypeError("Každé omezení musí mít metodu is_complete().")
 
-        self.hospital = hospital
-        self.constraints = list(constraints)
-        self.solutions_found = 0
+        self._constraints = list(value)
+
+    @property
+    def solutions_found(self):
+        return self._solutions_found
+
+    @solutions_found.setter
+    def solutions_found(self, value):
+        if type(value) is not int:
+            raise TypeError("Počet řešení musí být celé číslo.")
+
+        if value < 0:
+            raise ValueError("Počet řešení nesmí být záporný.")
+
+        self._solutions_found = value
 
     def find_solutions(self, max_solutions=None):
         """
-        Vstup: volitelný maximální počet nalezených řešení.
+        Vstup: volitelný maximální počet řešení.
         Výstup: postupně vrací nalezené rozvrhy.
         """
         if max_solutions is not None:
