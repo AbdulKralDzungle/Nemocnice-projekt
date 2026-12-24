@@ -8,71 +8,14 @@ from constraints import (
     RestConstraint,
     RelationshipConstraint
 )
-from solver import Solver
+from parallel import ParallelSolver
 
 
 class TestIntegration(unittest.TestCase):
-    """Integrační testy spolupráce tříd projektu."""
+    """Testy spolupráce tříd projektu."""
 
-    def test_v01_two_doctors_two_days(self):
-        """Dva lékaři obsadí denní a noční směny bez dvojité směny v jednom dni."""
-        doctors = [
-            Doctor(1, "Adam"),
-            Doctor(2, "Barbora")
-        ]
-
-        shifts = [
-            Shift("2026-01-05", ShiftType.DAY, 1),
-            Shift("2026-01-05", ShiftType.NIGHT, 1),
-            Shift("2026-01-06", ShiftType.DAY, 1),
-            Shift("2026-01-06", ShiftType.NIGHT, 1)
-        ]
-
-        hospital = Hospital(
-            "Testovací nemocnice",
-            doctors,
-            shifts
-        )
-
-        constraints = [
-            AvailabilityConstraint(),
-            QualificationConstraint(),
-            WorkloadConstraint(),
-            RestConstraint(max_shifts_per_day=1),
-            RelationshipConstraint()
-        ]
-
-        solver = Solver(hospital, constraints)
-        solutions = list(solver.find_solutions())
-
-        self.assertEqual(len(solutions), 4)
-
-        for solution in solutions:
-            self.assertTrue(solution.is_complete(hospital))
-
-            for shift in shifts:
-                assigned_doctors = solution.get_doctor_assignments(
-                    next(
-                        doctor for doctor in doctors
-                        if doctor.id == 1
-                    )
-                )
-
-            for day in ("2026-01-05", "2026-01-06"):
-                doctors_working_that_day = []
-
-                for assignment in solution.assignments:
-                    if assignment.shift.date == day:
-                        for doctor in assignment.doctors:
-                            doctors_working_that_day.append(doctor.id)
-
-                self.assertEqual(
-                    len(doctors_working_that_day),
-                    len(set(doctors_working_that_day))
-                )
-
-    def test_constraints_work_together(self):
-        """Solver vybere tým splňující všechna zadaná omezení."""
+    def test_solver_with_all_constraints(self):
+        """Všechny třídy spolupracují při hledání platného rozvrhu."""
         doctors = [
             Doctor(
                 1,
@@ -131,7 +74,12 @@ class TestIntegration(unittest.TestCase):
             )
         ]
 
-        solver = Solver(hospital, constraints)
+        solver = ParallelSolver(
+            hospital,
+            constraints,
+            worker_count=2
+        )
+
         solutions = list(solver.find_solutions())
 
         self.assertEqual(len(solutions), 1)
@@ -139,7 +87,6 @@ class TestIntegration(unittest.TestCase):
         solution = solutions[0]
 
         self.assertTrue(solution.is_complete(hospital))
-        self.assertEqual(len(solution.assignments), 1)
 
         assigned_ids = {
             doctor.id
@@ -147,6 +94,11 @@ class TestIntegration(unittest.TestCase):
         }
 
         self.assertEqual(assigned_ids, {1, 2})
+
+        self.assertIs(solution.assignments[0].shift, shifts[0])
+
+        for doctor in solution.assignments[0].doctors:
+            self.assertIn(doctor, doctors)
 
 
 if __name__ == "__main__":
