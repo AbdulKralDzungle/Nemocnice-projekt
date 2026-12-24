@@ -1,16 +1,27 @@
 import multiprocessing
 from itertools import combinations
 
-from models import Assignment, Hospital, Schedule
+from models import Assignment, Schedule
 from solver import Solver
 
 
 def _parallel_worker(hospital, constraints, task_queue, result_queue):
     """
-    Zpracovává úkoly z fronty a posílá nalezená řešení zpět.
+    Vstup:
+        hospital – nemocnice
+        constraints – seznam omezení
+        task_queue – fronta úkolů
+        result_queue – fronta výsledků
+
+    Výstup:
+        Zpracovává úkoly a posílá nalezené rozvrhy do výsledkové fronty.
     """
     try:
         solver = Solver(hospital, constraints)
+
+        doctors_by_id = {
+            doctor.id: doctor for doctor in hospital.doctors
+        }
 
         while True:
             doctor_ids = task_queue.get()
@@ -19,8 +30,8 @@ def _parallel_worker(hospital, constraints, task_queue, result_queue):
                 break
 
             doctors = [
-                doctor for doctor in hospital.doctors
-                if doctor.id in doctor_ids
+                doctors_by_id[doctor_id]
+                for doctor_id in doctor_ids
             ]
 
             assignment = Assignment(hospital.shifts[0], doctors)
@@ -40,42 +51,21 @@ def _parallel_worker(hospital, constraints, task_queue, result_queue):
         result_queue.put(("finished", None))
 
 
-class ParallelSolver:
-    """Hledá rozvrhy pomocí více samostatných procesů."""
+class ParallelSolver(Solver):
+    """Hledá platné rozvrhy pomocí více procesů."""
 
     def __init__(self, hospital, constraints=None, worker_count=2):
         """
-        Vstup: nemocnice, omezení a počet pracovních procesů.
-        Výstup: vytvořený paralelní solver.
+        Vstup:
+            hospital – nemocnice, pro kterou se hledá rozvrh
+            constraints – seznam omezení rozvrhu
+            worker_count – počet pracovních procesů
+
+        Výstup:
+            Vytvoří paralelní solver s ověřenými údaji.
         """
-        self.hospital = hospital
-        self.constraints = constraints
+        super().__init__(hospital, constraints)
         self.worker_count = worker_count
-        self.solutions_found = 0
-
-    @property
-    def hospital(self):
-        """Vrací nemocnici, pro kterou se hledají rozvrhy."""
-        return self._hospital
-
-    @hospital.setter
-    def hospital(self, value):
-        """Nastaví nemocnici po ověření jejího typu."""
-        if not isinstance(value, Hospital):
-            raise TypeError("hospital musí být objekt Hospital.")
-
-        self._hospital = value
-
-    @property
-    def constraints(self):
-        """Vrací kopii seznamu omezení."""
-        return list(self._constraints)
-
-    @constraints.setter
-    def constraints(self, value):
-        """Nastaví a ověří seznam omezení."""
-        validator = Solver(self.hospital, value)
-        self._constraints = validator.constraints
 
     @property
     def worker_count(self):
@@ -84,7 +74,7 @@ class ParallelSolver:
 
     @worker_count.setter
     def worker_count(self, value):
-        """Nastaví počet pracovních procesů."""
+        """Nastaví počet pracovních procesů po ověření hodnoty."""
         if type(value) is not int:
             raise TypeError("worker_count musí být celé číslo.")
 
@@ -93,41 +83,26 @@ class ParallelSolver:
 
         self._worker_count = value
 
-    @property
-    def solutions_found(self):
-        """Vrací počet nalezených řešení."""
-        return self._solutions_found
-
-    @solutions_found.setter
-    def solutions_found(self, value):
-        """Nastaví počet řešení po ověření jeho hodnoty."""
-        if type(value) is not int:
-            raise TypeError("Počet řešení musí být celé číslo.")
-
-        if value < 0:
-            raise ValueError("Počet řešení nesmí být záporný.")
-
-        self._solutions_found = value
-
     def find_solutions(self, max_solutions=None):
         """
-        Vstup: volitelný maximální počet řešení.
-        Výstup: postupně vrací nalezené rozvrhy.
+        Vstup:
+            max_solutions – volitelný maximální počet řešení
+
+        Výstup:
+            Postupně vrací nalezené platné rozvrhy.
         """
-        if max_solutions is not None:
-            if type(max_solutions) is not int:
-                raise TypeError("max_solutions musí být celé číslo nebo None.")
-
-            if max_solutions <= 0:
-                raise ValueError("max_solutions musí být větší než 0.")
-
+        self._validate_solution_limit(max_solutions)
         self.solutions_found = 0
 
-        return self._search(max_solutions)
+        return self._search_parallel(max_solutions)
 
-    def _search(self, max_solutions):
+    def _search_parallel(self, max_solutions):
         """
-        Rozdělí hledání mezi procesy a předává jejich výsledky.
+        Vstup:
+            max_solutions – maximální počet řešení
+
+        Výstup:
+            Rozdělí hledání mezi procesy a vrací jejich výsledky.
         """
         if not self.hospital.shifts:
             solver = Solver(self.hospital, self.constraints)
@@ -138,64 +113,36 @@ class ParallelSolver:
 
             return
 
-        first_shift = self.hospital.shifts[0]
-
-        task_count = sum(
-            1 for _ in combinations(
-                self.hospital.doctors,
-                first_shift.required_doctors
-            )
-        )
-
-        if task_count == 0:
-            return
-
-        process_count = min(self.worker_count, task_count)
-
         context = multiprocessing.get_context()
         task_queue = context.Queue()
         result_queue = context.Queue()
 
         processes = []
-        all_workers_finished = False
 
         try:
-            for _ in range(process_count):
-                process = context.Process(
-                    target=_parallel_worker,
-                    args=(
-                        self.hospital,
-                        self.constraints,
-                        task_queue,
-                        result_queue
-                    )
-                )
+            self._start_workers(
+                context,
+                task_queue,
+                result_queue,
+                processes
+            )
 
-                process.start()
-                processes.append(process)
-
-            for doctors in combinations(
-                self.hospital.doctors,
-                first_shift.required_doctors
-            ):
-                doctor_ids = tuple(doctor.id for doctor in doctors)
-                task_queue.put(doctor_ids)
+            self._add_tasks(task_queue)
 
             for _ in processes:
                 task_queue.put(None)
 
             finished_workers = 0
 
-            while finished_workers < process_count:
+            while finished_workers < len(processes):
                 message_type, result = result_queue.get()
 
                 if message_type == "solution":
                     self.solutions_found += 1
                     yield self._restore_solution(result)
 
-                    if max_solutions is not None:
-                        if self.solutions_found >= max_solutions:
-                            return
+                    if self._limit_reached(max_solutions):
+                        return
 
                 elif message_type == "error":
                     raise RuntimeError(
@@ -205,28 +152,102 @@ class ParallelSolver:
                 elif message_type == "finished":
                     finished_workers += 1
 
-            all_workers_finished = True
-
         finally:
-            if not all_workers_finished:
-                for process in processes:
-                    if process.is_alive():
-                        process.terminate()
+            self._stop_workers(processes)
+            self._close_queues(task_queue, result_queue)
 
-            for process in processes:
+    def _start_workers(
+        self,
+        context,
+        task_queue,
+        result_queue,
+        processes
+    ):
+        """
+        Vstup:
+            context – kontext multiprocessing
+            task_queue – fronta úkolů
+            result_queue – fronta výsledků
+            processes – seznam pracovních procesů
+
+        Výstup:
+            Spustí nastavený počet pracovních procesů.
+        """
+        for _ in range(self.worker_count):
+            process = context.Process(
+                target=_parallel_worker,
+                args=(
+                    self.hospital,
+                    self._constraints,
+                    task_queue,
+                    result_queue
+                )
+            )
+
+            process.start()
+            processes.append(process)
+
+    def _add_tasks(self, task_queue):
+        """
+        Vstup:
+            task_queue – fronta úkolů
+
+        Výstup:
+            Vloží do fronty všechny kombinace lékařů pro první směnu.
+        """
+        first_shift = self.hospital.shifts[0]
+
+        for doctors in combinations(
+            self.hospital.doctors,
+            first_shift.required_doctors
+        ):
+            doctor_ids = tuple(doctor.id for doctor in doctors)
+            task_queue.put(doctor_ids)
+
+    def _stop_workers(self, processes):
+        """
+        Vstup:
+            processes – seznam pracovních procesů
+
+        Výstup:
+            Ukončí běžící procesy a počká na jejich dokončení.
+        """
+        for process in processes:
+            if process.is_alive():
+                process.terminate()
+
+        for process in processes:
+            if process.pid is not None:
                 process.join()
 
-            task_queue.cancel_join_thread()
-            task_queue.close()
+    def _close_queues(self, task_queue, result_queue):
+        """
+        Vstup:
+            task_queue – fronta úkolů
+            result_queue – fronta výsledků
 
-            result_queue.cancel_join_thread()
-            result_queue.close()
+        Výstup:
+            Uzavře použité fronty.
+        """
+        task_queue.cancel_join_thread()
+        result_queue.cancel_join_thread()
+
+        task_queue.close()
+        result_queue.close()
 
     def _restore_solution(self, solution):
         """
-        Obnoví nalezený rozvrh pomocí objektů z hlavní nemocnice.
+        Vstup:
+            solution – rozvrh vrácený pracovním procesem
+
+        Výstup:
+            Vrací rozvrh používající objekty z hlavní nemocnice.
         """
         assignments = []
+
+        doctors_by_id = {
+            doctor.id: doctor for doctor in self.hospital.doctors
+        }
 
         for result_assignment in solution.assignments:
             shift = None
@@ -243,17 +264,15 @@ class ParallelSolver:
             if shift is None:
                 raise RuntimeError("Výsledek obsahuje neznámou směnu.")
 
-            doctor_ids = {
-                doctor.id for doctor in result_assignment.doctors
-            }
+            doctors = []
 
-            doctors = [
-                doctor for doctor in self.hospital.doctors
-                if doctor.id in doctor_ids
-            ]
+            for result_doctor in result_assignment.doctors:
+                if result_doctor.id not in doctors_by_id:
+                    raise RuntimeError(
+                        "Výsledek obsahuje neznámého lékaře."
+                    )
 
-            if len(doctors) != len(doctor_ids):
-                raise RuntimeError("Výsledek obsahuje neznámého lékaře.")
+                doctors.append(doctors_by_id[result_doctor.id])
 
             assignments.append(Assignment(shift, doctors))
 
