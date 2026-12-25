@@ -4,7 +4,6 @@ from models import Assignment, Hospital, Schedule
 
 
 class Solver:
-    """Hledá platné rozvrhy pro zadanou nemocnici."""
 
     def __init__(self, hospital, constraints=None):
         """
@@ -15,18 +14,17 @@ class Solver:
         Výstup:
             Vytvoří solver s ověřenými údaji.
         """
+
         self.hospital = hospital
         self.constraints = constraints
         self.solutions_found = 0
 
     @property
     def hospital(self):
-        """Vrací nemocnici, pro kterou solver hledá rozvrh."""
         return self._hospital
 
     @hospital.setter
     def hospital(self, value):
-        """Nastaví nemocnici po ověření jejího typu."""
         if not isinstance(value, Hospital):
             raise TypeError("hospital musí být objekt Hospital.")
 
@@ -34,23 +32,19 @@ class Solver:
 
     @property
     def constraints(self):
-        """Vrací kopii seznamu omezení."""
         return list(self._constraints)
 
     @constraints.setter
     def constraints(self, value):
-        """Nastaví seznam omezení po ověření jeho obsahu."""
         self._validate_constraints(value)
-        self._constraints = list(value)
+        self._constraints = list(value) if value is not None else []
 
     @property
     def solutions_found(self):
-        """Vrací počet nalezených řešení."""
         return self._solutions_found
 
     @solutions_found.setter
     def solutions_found(self, value):
-        """Nastaví počet řešení po ověření jeho hodnoty."""
         if type(value) is not int:
             raise TypeError("Počet řešení musí být celé číslo.")
 
@@ -67,8 +61,9 @@ class Solver:
         Výstup:
             Ověří, že všechna omezení mají požadované metody.
         """
+
         if value is None:
-            value = []
+            return
 
         if not isinstance(value, (list, tuple)):
             raise TypeError("constraints musí být seznam nebo tuple.")
@@ -78,7 +73,9 @@ class Solver:
                 raise TypeError("Každé omezení musí mít metodu is_valid().")
 
             if not callable(getattr(constraint, "is_complete", None)):
-                raise TypeError("Každé omezení musí mít metodu is_complete().")
+                raise TypeError(
+                    "Každé omezení musí mít metodu is_complete()."
+                )
 
     def _validate_solution_limit(self, value):
         """
@@ -88,6 +85,7 @@ class Solver:
         Výstup:
             Ověří, zda je limit platný.
         """
+
         if value is None:
             return
 
@@ -97,6 +95,28 @@ class Solver:
         if value <= 0:
             raise ValueError("max_solutions musí být větší než 0.")
 
+    def _validate_control_events(self, resume_event, stop_event):
+        """
+        Vstup:
+            resume_event – událost, která povoluje pokračování výpočtu
+            stop_event – událost oznamující požadavek na ukončení
+
+        Výstup:
+            Ověří rozhraní předaných řídicích událostí.
+        """
+
+        if resume_event is not None:
+            if not callable(getattr(resume_event, "wait", None)):
+                raise TypeError(
+                    "resume_event musí poskytovat metodu wait()."
+                )
+
+        if stop_event is not None:
+            if not callable(getattr(stop_event, "is_set", None)):
+                raise TypeError(
+                    "stop_event musí poskytovat metodu is_set()."
+                )
+
     def _limit_reached(self, max_solutions):
         """
         Vstup:
@@ -105,21 +125,33 @@ class Solver:
         Výstup:
             Vrací True, pokud byl dosažen limit.
         """
+
         return (
             max_solutions is not None
             and self.solutions_found >= max_solutions
         )
 
-    def find_solutions(self, max_solutions=None, initial_schedule=None):
+    def find_solutions(
+        self,
+        max_solutions=None,
+        initial_schedule=None,
+        resume_event=None,
+        stop_event=None
+    ):
         """
         Vstup:
             max_solutions – volitelný maximální počet řešení
             initial_schedule – volitelná již sestavená část rozvrhu
+            resume_event – událost povolující pokračování po pozastavení
+            stop_event – událost požadující ukončení hledání
 
         Výstup:
-            Postupně vrací nalezené platné rozvrhy.
+            Vrací iterátor platných rozvrhů až do dosažení limitu,
+            pozastavení nebo ukončení výpočtu.
         """
+
         self._validate_solution_limit(max_solutions)
+        self._validate_control_events(resume_event, stop_event)
         self.solutions_found = 0
 
         initial_schedule = self._prepare_initial_schedule(initial_schedule)
@@ -127,7 +159,12 @@ class Solver:
         if initial_schedule is None:
             return iter(())
 
-        return self._search(initial_schedule, max_solutions)
+        return self._search(
+            initial_schedule,
+            max_solutions,
+            resume_event,
+            stop_event
+        )
 
     def _prepare_initial_schedule(self, schedule):
         """
@@ -137,6 +174,7 @@ class Solver:
         Výstup:
             Vrací ověřený rozvrh nebo None, pokud porušuje omezení.
         """
+
         if schedule is None:
             return Schedule()
 
@@ -180,15 +218,27 @@ class Solver:
 
         return checked_schedule
 
-    def _search(self, schedule, max_solutions):
+    def _search(
+        self,
+        schedule,
+        max_solutions,
+        resume_event=None,
+        stop_event=None
+    ):
         """
         Vstup:
             schedule – dosud sestavený rozvrh
             max_solutions – maximální počet řešení
+            resume_event – událost povolující pokračování po pozastavení
+            stop_event – událost požadující ukončení hledání
 
         Výstup:
             Postupně vrací nalezené kompletní rozvrhy.
         """
+
+        if not self._wait_for_resume(resume_event, stop_event):
+            return
+
         if self._limit_reached(max_solutions):
             return
 
@@ -205,6 +255,9 @@ class Solver:
             self.hospital.doctors,
             shift.required_doctors
         ):
+            if not self._wait_for_resume(resume_event, stop_event):
+                return
+
             assignment = Assignment(shift, list(doctors))
 
             if not self._is_assignment_valid(schedule, assignment):
@@ -214,11 +267,36 @@ class Solver:
                 schedule.assignments + [assignment]
             )
 
-            for solution in self._search(new_schedule, max_solutions):
+            for solution in self._search(
+                new_schedule,
+                max_solutions,
+                resume_event,
+                stop_event
+            ):
                 yield solution
 
                 if self._limit_reached(max_solutions):
                     return
+
+    def _wait_for_resume(self, resume_event, stop_event):
+        """
+        Vstup:
+            resume_event – událost povolující pokračování po pozastavení
+            stop_event – událost požadující ukončení hledání
+
+        Výstup:
+            Vrací False při požadavku na ukončení, jinak True.
+        """
+
+        if stop_event is not None and stop_event.is_set():
+            return False
+
+        if resume_event is not None:
+            while not resume_event.wait(0.1):
+                if stop_event is not None and stop_event.is_set():
+                    return False
+
+        return stop_event is None or not stop_event.is_set()
 
     def _is_assignment_valid(self, schedule, assignment):
         """
@@ -229,6 +307,7 @@ class Solver:
         Výstup:
             Vrací True, pokud nové přiřazení splňuje všechna omezení.
         """
+
         for constraint in self._constraints:
             if not constraint.is_valid(
                 schedule,
@@ -247,6 +326,7 @@ class Solver:
         Výstup:
             Vrací True, pokud je rozvrh kompletní a splňuje všechna omezení.
         """
+
         if not schedule.is_complete(self.hospital):
             return False
 
