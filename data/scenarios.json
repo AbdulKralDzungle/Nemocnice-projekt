@@ -1,0 +1,409 @@
+{
+  "V01": {
+    "name": "V01",
+    "planning_days": 2,
+    "start_weekday": 0,
+    "doctors": [
+      {
+        "id": 1,
+        "name": "Adam"
+      },
+      {
+        "id": 2,
+        "name": "Barbora"
+      }
+    ],
+    "shift_patterns": [
+      {
+        "shift_type": "DAY",
+        "required_doctors": 1
+      },
+      {
+        "shift_type": "NIGHT",
+        "required_doctors": 1
+      }
+    ],
+    "constraints": {
+      "workload": {
+        "weekly_min_day_shifts": {}
+      },
+      "rest": {
+        "prevent_night_to_day": false,
+        "max_consecutive_work_days": {},
+        "max_consecutive_night_shifts": {},
+        "max_shifts_per_day": 1
+      },
+      "relationships": {
+        "required_partners": {},
+        "forbidden_pairs": [],
+        "weekend_only_pairs": []
+      }
+    }
+  },
+  "VT2": {
+    "name": "VT2",
+    "planning_days": 7,
+    "start_weekday": 0,
+    "doctors": [
+      {
+        "id": 1,
+        "name": "Adam",
+        "unavailable_day_offsets": [
+          0,
+          2
+        ]
+      },
+      {
+        "id": 2,
+        "name": "Barbora",
+        "unavailable_weekdays": [
+          5,
+          6
+        ]
+      },
+      {
+        "id": 3,
+        "name": "Cyril",
+        "allowed_shift_types": [
+          "NIGHT"
+        ]
+      },
+      {
+        "id": 4,
+        "name": "David",
+        "min_shifts": 2
+      },
+      {
+        "id": 5,
+        "name": "Eva",
+        "max_shifts": 3
+      }
+    ],
+    "shift_patterns": [
+      {
+        "shift_type": "DAY",
+        "required_doctors": 1
+      },
+      {
+        "shift_type": "NIGHT",
+        "required_doctors": 1
+      }
+    ],
+    "constraints": {
+      "workload": {
+        "weekly_min_day_shifts": {}
+      },
+      "rest": {
+        "prevent_night_to_day": true,
+        "max_consecutive_work_days": {},
+        "max_consecutive_night_shifts": {},
+        "max_shifts_per_day": 1
+      },
+      "relationships": {
+        "required_partners": {},
+        "forbidden_pairs": [],
+        "weekend_only_pairs": []
+      }
+    }
+  },
+  "VU3": {
+    "name": "VU3",
+    "planning_days": 7,
+    "start_weekday": 0,
+    "doctors": [
+      {
+        "id": 1,
+        "name": "Adam",
+        "qualifications": [
+          "surgeon"
+        ]
+      },
+      {
+        "id": 2,
+        "name": "Barbora"
+      },
+      {
+        "id": 3,
+        "name": "Cyril"
+      },
+      {
+        "id": 4,
+        "name": "David"
+      },
+      {
+        "id": 5,
+        "name": "Eva",
+        "unavailable_weekdays": [
+          1,
+          3
+        ]
+      },
+      {
+        "id": 6,
+        "name": "Filip",
+        "unavailable_weekdays": [
+          5,
+          6
+        ]
+      },
+      {
+        "id": 7,
+        "name": "Gabriela",
+        "qualifications": [
+          "surgeon"
+        ]
+      },
+      {
+        "id": 8,
+        "name": "Hana",
+        "allowed_shift_types": [
+          "DAY"
+        ]
+      }
+    ],
+    "shift_patterns": [
+      {
+        "shift_type": "DAY",
+        "required_doctors": 2,
+        "required_qualifications": [
+          "surgeon"
+        ]
+      },
+      {
+        "shift_type": "NIGHT",
+        "required_doctors": 2,
+        "required_qualifications": [
+          "surgeon"
+        ]
+      }
+    ],
+    "constraints": {
+      "workload": {
+        "weekly_min_day_shifts": {}
+      },
+      "rest": {
+        "prevent_night_to_day": false,
+        "max_consecutive_work_days": {},
+        "max_consecutive_night_shifts": {
+          "7": 1
+        },
+        "max_shifts_per_day": 1
+      },
+      "relationships": {
+        "required_partners": {
+          "4": [
+            1,
+            7
+          ]
+        },
+        "forbidden_pairs": [
+          [
+            2,
+            3
+          ]
+        ],
+        "weekend_only_pairs": []
+      }
+    }
+  },
+  "O4V": {
+    "name": "O4V",
+    "planning_days": 28,
+    "start_weekday": 0,
+    "doctors": [
+      {
+        "id": 1,
+        "name": "Adam",
+        "unavailable_periods": [
+          {
+            "start_day_offset": 7,
+            "end_day_offset": 13
+          }
+        ]
+      },
+      {
+        "id": 2,
+        "name": "Barbora",
+        "unavailable_weekdays": [
+          0
+        ],
+        "available_last_weekdays": [
+          0
+        ]
+      },
+      {
+        "id": 3,
+        "name": "Cyril",
+        "shift_type_restrictions": [
+          {
+            "start_day_offset": 0,
+            "end_day_offset": 13,
+            "allowed_shift_types": [
+              "DAY"
+            ]
+          }
+        ]
+      },
+      {
+        "id": 4,
+        "name": "David",
+        "max_shifts": 8
+      },
+      {
+        "id": 5,
+        "name": "Eva"
+      },
+      {
+        "id": 6,
+        "name": "Filip"
+      },
+      {
+        "id": 7,
+        "name": "Gabriela"
+      },
+      {
+        "id": 8,
+        "name": "Hana",
+        "allowed_shift_types": [
+          "DAY"
+        ]
+      },
+      {
+        "id": 9,
+        "name": "Ivan",
+        "preferred_shifts": [
+          "NIGHT"
+        ]
+      },
+      {
+        "id": 10,
+        "name": "Jana",
+        "preferred_shifts": [
+          "DAY"
+        ]
+      }
+    ],
+    "shift_patterns": [
+      {
+        "shift_type": "DAY",
+        "weekdays": [
+          0,
+          1,
+          2,
+          3,
+          4
+        ],
+        "required_doctors": 3
+      },
+      {
+        "shift_type": "DAY",
+        "weekdays": [
+          5,
+          6
+        ],
+        "required_doctors": 2
+      },
+      {
+        "shift_type": "NIGHT",
+        "required_doctors": 2
+      }
+    ],
+    "constraints": {
+      "workload": {
+        "weekly_min_day_shifts": {
+          "8": 1
+        }
+      },
+      "rest": {
+        "prevent_night_to_day": false,
+        "max_consecutive_work_days": {
+          "7": 3
+        },
+        "max_consecutive_night_shifts": {},
+        "max_shifts_per_day": 1
+      },
+      "relationships": {
+        "required_partners": {},
+        "forbidden_pairs": [],
+        "weekend_only_pairs": [
+          [
+            5,
+            6
+          ]
+        ]
+      }
+    }
+  },
+  "R5X": {
+    "name": "R5X",
+    "planning_days": 7,
+    "start_weekday": 0,
+    "doctors": [
+      {
+        "id": 1,
+        "name": "Adam",
+        "unavailable_weekdays": [
+          4
+        ]
+      },
+      {
+        "id": 2,
+        "name": "Barbora",
+        "unavailable_weekdays": [
+          4
+        ]
+      },
+      {
+        "id": 3,
+        "name": "Cyril",
+        "unavailable_weekdays": [
+          4
+        ]
+      },
+      {
+        "id": 4,
+        "name": "David",
+        "unavailable_periods": [
+          {
+            "start_day_offset": 0,
+            "end_day_offset": 6
+          }
+        ]
+      },
+      {
+        "id": 5,
+        "name": "Eva"
+      },
+      {
+        "id": 6,
+        "name": "Filip"
+      }
+    ],
+    "shift_patterns": [
+      {
+        "shift_type": "DAY",
+        "required_doctors": 2
+      },
+      {
+        "shift_type": "NIGHT",
+        "required_doctors": 2
+      }
+    ],
+    "constraints": {
+      "workload": {
+        "weekly_min_day_shifts": {}
+      },
+      "rest": {
+        "prevent_night_to_day": false,
+        "max_consecutive_work_days": {},
+        "max_consecutive_night_shifts": {},
+        "max_shifts_per_day": 1
+      },
+      "relationships": {
+        "required_partners": {},
+        "forbidden_pairs": [],
+        "weekend_only_pairs": []
+      }
+    }
+  }
+}
