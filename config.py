@@ -1,4 +1,4 @@
-
+from datetime import date
 import json
 
 from models import (
@@ -284,3 +284,49 @@ def validate_configuration(hospital, config):
 
     return True
 
+def load_scenarios(path: str) -> dict:
+    """
+    Vstup:
+        path – cesta k souboru se scénáři
+
+    Výstup:
+        Vrátí načtené definice scénářů.
+    """
+    data = _load_json(path)
+
+    if not data:
+        raise ValueError("Soubor se scénáři je prázdný.")
+
+    return data
+
+
+def load_planning_start_date(path: str) -> str:
+    """
+    Vstup:
+        path – cesta k souboru nastavení
+
+    Výstup:
+        Vrátí ověřené počáteční datum plánování.
+    """
+    data = _load_json(path)
+    settings = _get_section(data, "settings")
+    planning_start_date = settings.get("planning_start_date")
+
+    if not isinstance(planning_start_date, str):
+        raise ValueError(
+            "V settings.json chybí planning_start_date. Oprav konfiguraci."
+        )
+
+    try:
+        parsed_date = date.fromisoformat(planning_start_date)
+    except ValueError:
+        raise ValueError(
+            "planning_start_date musí mít formát YYYY-MM-DD. Oprav konfiguraci."
+        )
+
+    if parsed_date.isoformat() != planning_start_date:
+        raise ValueError(
+            "planning_start_date musí mít formát YYYY-MM-DD. Oprav konfiguraci."
+        )
+
+    return planning_start_date
