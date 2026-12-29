@@ -405,5 +405,72 @@
         "weekend_only_pairs": []
       }
     }
+  },
+  "MOJE": {
+    "name": "Moje testovací nemocnice",
+    "planning_days": 2,
+    "start_weekday": 0,
+    "doctors": [
+      {
+        "id": 1,
+        "name": "Adam",
+        "qualifications": [
+          "surgeon"
+        ]
+      },
+      {
+        "id": 2,
+        "name": "Barbora",
+        "qualifications": [
+          "surgeon"
+        ]
+      }
+    ],
+    "shift_patterns": [
+      {
+        "shift_type": "DAY",
+        "weekdays": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "required_doctors": 1,
+        "required_qualifications": []
+      },
+      {
+        "shift_type": "NIGHT",
+        "weekdays": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "required_doctors": 1,
+        "required_qualifications": []
+      }
+    ],
+    "constraints": {
+      "workload": {
+        "weekly_min_day_shifts": {}
+      },
+      "rest": {
+        "prevent_night_to_day": false,
+        "max_consecutive_work_days": {},
+        "max_consecutive_night_shifts": {},
+        "max_shifts_per_day": 1
+      },
+      "relationships": {
+        "required_partners": {},
+        "forbidden_pairs": [],
+        "weekend_only_pairs": []
+      }
+    }
   }
 }

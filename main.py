@@ -1,12 +1,18 @@
 import os
 
-from cli import CLI
+from cli import CLI, ConsoleView
+from constraints import (
+    AvailabilityConstraint,
+    QualificationConstraint,
+    RestConstraint,
+    WorkloadConstraint,
+)
 from config import (
     load_hospital,
     load_planning_start_date,
     load_scenarios,
     load_settings,
-    validate_configuration
+    validate_configuration,
 )
 from controller import SchedulerController
 from logger import AppLogger
@@ -26,80 +32,74 @@ def _get_data_path(file_name):
         raise ValueError("Název souboru musí být neprázdný text.")
 
     project_directory = os.path.dirname(os.path.abspath(__file__))
-
-    return os.path.join(
-        project_directory,
-        "data",
-        file_name
-    )
+    return os.path.join(project_directory, "data", file_name)
 
 
-def _select_configuration():
+def _select_configuration(view=None):
     """
     Vstup:
-        Bez vstupních parametrů.
+        view – rozhraní pro komunikaci s uživatelem
 
     Výstup:
-        Vrátí nemocnici a její omezení načtené z JSON konfigurace.
+        Vrátí nemocnici a její omezení podle zvolené konfigurace.
     """
 
-    while True:
-        print("\n=== Výběr plánovací konfigurace ===")
-        print("1 – Načíst vlastní nemocnici z hospital.json")
-        print("2 – Vybrat modelový scénář")
+    if view is None:
+        view = ConsoleView()
 
-        choice = input("Vyberte konfiguraci: ").strip()
+    choice = view.select_configuration()
 
-        if choice == "1":
-            hospital = load_hospital(
-                _get_data_path("hospital.json")
-            )
+    if choice == "1":
+        hospital = load_hospital(_get_data_path("hospital.json"))
 
-            return hospital, []
+        constraints = [
+            AvailabilityConstraint(),
+            QualificationConstraint(),
+            WorkloadConstraint(),
+            RestConstraint(max_shifts_per_day=1),
+        ]
 
-        if choice == "2":
-            scenarios_data = load_scenarios(
-                _get_data_path("scenarios.json")
-            )
+        return hospital, constraints
 
-            print("\nDostupné scénáře:")
+    if choice == "2":
+        scenarios_data = load_scenarios(
+            _get_data_path("scenarios.json")
+        )
 
-            for scenario_code in sorted(scenarios_data):
-                print(scenario_code)
+        scenario_code = view.select_scenario(scenarios_data)
 
-            scenario_code = input(
-                "Zadejte označení scénáře: "
-            ).strip()
+        planning_start_date = load_planning_start_date(
+            _get_data_path("settings.json")
+        )
 
-            planning_start_date = load_planning_start_date(
-                _get_data_path("settings.json")
-            )
+        return create_scenario(
+            scenario_code,
+            scenarios_data,
+            planning_start_date
+        )
 
-            return create_scenario(
-                scenario_code,
-                scenarios_data,
-                planning_start_date
-            )
-
-        print("Neplatná volba. Zadejte 1 nebo 2.")
+    raise ValueError("Neplatný zdroj plánovací konfigurace.")
 
 
-def main():
+def main(view=None):
     """
     Vstup:
-        Bez vstupních parametrů.
+        view – volitelné uživatelské rozhraní, výchozí je ConsoleView
 
     Výstup:
         Načte konfiguraci, vytvoří aplikační objekty a spustí CLI.
-        Samotné plánování zahajuje až uživatel prostřednictvím CLI.
+        Vrátí 0 při normálním ukončení, jinak 1.
     """
+
+    if view is None:
+        view = ConsoleView()
 
     try:
         config = load_settings(
             _get_data_path("settings.json")
         )
 
-        hospital, constraints = _select_configuration()
+        hospital, constraints = _select_configuration(view)
 
         if not validate_configuration(hospital, config):
             raise ValueError(
@@ -117,19 +117,22 @@ def main():
             logger
         )
 
-        application = CLI(controller)
-        application.run()
+        CLI(controller, view).run()
 
         return 0
 
     except (OSError, TypeError, ValueError, RuntimeError) as error:
-        print(f"Aplikaci se nepodařilo spustit: {error}")
+        view.show_message(
+            f"Aplikaci se nepodařilo spustit: {error}"
+        )
         return 1
 
     except (EOFError, KeyboardInterrupt):
-        print("Spuštění aplikace bylo zrušeno.")
+        view.show_message(
+            "Spuštění aplikace bylo zrušeno."
+        )
         return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

@@ -3,7 +3,8 @@ import unittest
 from contextlib import redirect_stdout
 from unittest.mock import patch
 
-from cli import CLI
+from cli import CLI, ConsoleView
+from commands import Command
 from models import Assignment, Doctor, Hospital, Schedule, Shift, ShiftType
 
 
@@ -13,7 +14,6 @@ class FakeController:
         self.hospital = hospital
         self.calls = []
         self.results = results if results is not None else []
-
         self.status = {
             "status": "RUNNING",
             "solutions_found": 1,
@@ -50,32 +50,37 @@ class FakeController:
 class TestCLI(unittest.TestCase):
 
     def setUp(self):
-        self.doctor = Doctor(1, "Adam")
-        self.shift = Shift("2027-01-04", ShiftType.DAY, 1)
+        doctor = Doctor(1, "Adam")
+        shift = Shift("2027-01-04", ShiftType.DAY, 1)
 
         self.hospital = Hospital(
             "Testovací nemocnice",
-            [self.doctor],
-            [self.shift]
+            [doctor],
+            [shift],
+            planning_days=1
         )
 
         self.schedule = Schedule([
-            Assignment(self.shift, [self.doctor])
+            Assignment(shift, [doctor])
         ])
 
         self.controller = FakeController(
             self.hospital,
-            [self.schedule, Schedule()]
+            [self.schedule]
         )
 
-        self.cli = CLI(self.controller)
+        self.view = ConsoleView()
+        self.cli = CLI(self.controller, self.view)
 
-    def test_controller_validation(self):
-        with self.assertRaises(TypeError):
-            CLI(object())
+    def test_commands_are_command_objects(self):
+        for command_number in map(str, range(10)):
+            self.assertIsInstance(
+                self.cli.commands[command_number],
+                Command
+            )
 
-    def test_commands_call_controller_methods(self):
-        for command in ("start", "pause", "resume", "restart", "stop"):
+    def test_action_commands_call_controller(self):
+        for command in ("1", "2", "3", "4", "5"):
             self.assertTrue(self.cli.handle_command(command))
 
         self.assertEqual(
@@ -83,15 +88,75 @@ class TestCLI(unittest.TestCase):
             ["start", "pause", "resume", "restart", "stop"]
         )
 
-    def test_numeric_commands_are_supported(self):
-        self.cli.handle_command("1")
-        self.cli.handle_command("2")
-        self.cli.handle_command("3")
+    def test_text_alias_calls_same_command(self):
+        self.cli.handle_command("start")
 
-        self.assertEqual(
-            self.controller.calls,
-            ["start", "pause", "resume"]
+        self.assertEqual(self.controller.calls, ["start"])
+        self.assertIs(
+            self.cli.commands["start"],
+            self.cli.commands["1"]
         )
+
+    def test_progress_command_displays_status(self):
+        output = io.StringIO()
+
+        with redirect_stdout(output):
+            self.cli.handle_command("6")
+
+        self.assertIn("RUNNING", output.getvalue())
+        self.assertIn("Nalezená řešení: 1", output.getvalue())
+        self.assertIn("1.2 s", output.getvalue())
+
+    def test_workers_command_displays_workers(self):
+        output = io.StringIO()
+
+        with redirect_stdout(output):
+            self.cli.handle_command("8")
+
+        self.assertIn("Worker 1: RUNNING", output.getvalue())
+
+    def test_results_command_displays_results(self):
+        output = io.StringIO()
+
+        with redirect_stdout(output):
+            self.cli.handle_command("7")
+
+        content = output.getvalue()
+
+        self.assertIn("Rozvrh 1: PLATNÝ", content)
+        self.assertIn("2027-01-04", content)
+        self.assertIn("Adam", content)
+        self.assertIn("Kompletní rozvrhy: 1", content)
+
+    def test_results_command_handles_empty_results(self):
+        self.controller.results = []
+        output = io.StringIO()
+
+        with redirect_stdout(output):
+            self.cli.handle_command("7")
+
+        self.assertIn(
+            "Zatím nebylo nalezeno",
+            output.getvalue()
+        )
+
+    def test_menu_command_displays_menu(self):
+        output = io.StringIO()
+
+        with redirect_stdout(output):
+            result = self.cli.handle_command("9")
+
+        self.assertTrue(result)
+        self.assertIn("Spustit výpočet", output.getvalue())
+
+    def test_exit_command_stops_controller(self):
+        output = io.StringIO()
+
+        with redirect_stdout(output):
+            result = self.cli.handle_command("0")
+
+        self.assertFalse(result)
+        self.assertEqual(self.controller.calls, ["stop"])
 
     def test_unknown_command_does_not_stop_cli(self):
         output = io.StringIO()
@@ -102,69 +167,137 @@ class TestCLI(unittest.TestCase):
         self.assertTrue(result)
         self.assertIn("Neznámý příkaz", output.getvalue())
 
-    def test_progress_output(self):
+    def test_empty_command_does_not_print_error(self):
         output = io.StringIO()
 
         with redirect_stdout(output):
-            self.cli.show_progress()
+            result = self.cli.handle_command("  ")
 
-        self.assertIn("RUNNING", output.getvalue())
-        self.assertIn("Nalezená řešení: 1", output.getvalue())
-        self.assertIn("1.2 s", output.getvalue())
+        self.assertTrue(result)
+        self.assertEqual(output.getvalue(), "")
 
-    def test_worker_output(self):
-        output = io.StringIO()
-
-        with redirect_stdout(output):
-            self.cli.show_workers()
-
-        self.assertIn("Worker 1: RUNNING", output.getvalue())
-
-    def test_results_output(self):
-        output = io.StringIO()
-
-        with redirect_stdout(output):
-            self.cli.show_results()
-
-        content = output.getvalue()
-
-        self.assertIn("PLATNÝ", content)
-        self.assertIn("NEÚPLNÝ", content)
-        self.assertIn("Adam", content)
-        self.assertIn("2027-01-04", content)
-        self.assertIn("Celkem rozvrhů: 2", content)
-
-    def test_results_output_when_empty(self):
-        controller = FakeController(self.hospital)
-        cli = CLI(controller)
-        output = io.StringIO()
-
-        with redirect_stdout(output):
-            cli.show_results()
-
-        self.assertIn("Zatím nebylo nalezeno", output.getvalue())
-
-    def test_exit_stops_controller(self):
-        output = io.StringIO()
-
-        with redirect_stdout(output):
-            result = self.cli.handle_command("exit")
-
-        self.assertFalse(result)
-        self.assertEqual(self.controller.calls, ["stop"])
-
-    def test_run_reads_commands_until_exit(self):
-        output = io.StringIO()
-
-        with patch("builtins.input", side_effect=["start", "exit"]):
-            with redirect_stdout(output):
-                self.cli.run()
-
-        self.assertEqual(self.controller.calls, ["start", "stop"])
+    def test_command_is_normalized(self):
+        self.assertTrue(self.cli.handle_command(" START "))
+        self.assertEqual(self.controller.calls, ["start"])
 
     def test_invalid_command_type(self):
         with self.assertRaises(TypeError):
             self.cli.handle_command(10)
+
+    def test_invalid_controller_is_rejected(self):
+        with self.assertRaises(TypeError):
+            CLI(object())
+
+    def test_command_error_is_reported_without_exiting(self):
+        def fail():
+            raise RuntimeError("test error")
+
+        self.controller.start = fail
+        output = io.StringIO()
+
+        with redirect_stdout(output):
+            result = self.cli.handle_command("1")
+
+        self.assertTrue(result)
+        self.assertIn("test error", output.getvalue())
+
+    def test_run_reads_commands_until_exit(self):
+        output = io.StringIO()
+
+        with patch.object(
+            self.view,
+            "read_command",
+            side_effect=["start", "exit"]
+        ):
+            with redirect_stdout(output):
+                self.cli.run()
+
+        self.assertEqual(
+            self.controller.calls,
+            ["start", "stop"]
+        )
+
+    def test_run_exits_on_end_of_input(self):
+        with patch.object(
+            self.view,
+            "read_command",
+            side_effect=EOFError
+        ):
+            with redirect_stdout(io.StringIO()):
+                self.cli.run()
+
+        self.assertEqual(self.controller.calls, ["stop"])
+
+
+class TestConsoleView(unittest.TestCase):
+
+    def test_configuration_selection_repeats_after_invalid_input(self):
+        view = ConsoleView()
+
+        with patch(
+            "builtins.input",
+            side_effect=["wrong", "2"]
+        ):
+            with redirect_stdout(io.StringIO()) as output:
+                choice = view.select_configuration()
+
+        self.assertEqual(choice, "2")
+        self.assertIn("Neplatná volba", output.getvalue())
+
+    def test_scenario_selection_uses_numeric_choice(self):
+        view = ConsoleView()
+
+        scenarios = {
+            "V01": {"name": "Základní scénář"},
+            "O4V": {"name": "Čtyřtýdenní scénář"}
+        }
+
+        with patch(
+            "builtins.input",
+            side_effect=["abc", "0", "2"]
+        ):
+            with redirect_stdout(io.StringIO()) as output:
+                scenario_code = view.select_scenario(scenarios)
+
+        self.assertEqual(scenario_code, "V01")
+        self.assertIn("O4V", output.getvalue())
+        self.assertIn(
+            "Zadejte číslo scénáře",
+            output.getvalue()
+        )
+        self.assertIn(
+            "Zadané číslo není v nabídce",
+            output.getvalue()
+        )
+
+    def test_scenario_selection_accepts_scenario_code(self):
+        view = ConsoleView()
+        scenarios = {"V01": {}, "O4V": {}}
+
+        with patch("builtins.input", return_value="o4v"):
+            with redirect_stdout(io.StringIO()):
+                result = view.select_scenario(scenarios)
+
+        self.assertEqual(result, "O4V")
+
+    def test_scenario_selection_rejects_empty_scenario_list(self):
+        with self.assertRaises(ValueError):
+            ConsoleView().select_scenario({})
+
+    def test_scenario_selection_rejects_invalid_data_type(self):
+        with self.assertRaises(TypeError):
+            ConsoleView().select_scenario([])
+
+    def test_show_message_writes_to_stdout(self):
+        output = io.StringIO()
+
+        with redirect_stdout(output):
+            ConsoleView().show_message("Testovací zpráva")
+
+        self.assertEqual(
+            output.getvalue().strip(),
+            "Testovací zpráva"
+        )
 
 
 if __name__ == "__main__":

@@ -13,6 +13,27 @@ class FakeConfig:
     pass
 
 
+class FakeView:
+
+    def __init__(self, configuration="1", scenario="V01"):
+        self.configuration = configuration
+        self.scenario = scenario
+        self.messages = []
+        self.configuration_calls = 0
+        self.scenario_calls = []
+
+    def select_configuration(self):
+        self.configuration_calls += 1
+        return self.configuration
+
+    def select_scenario(self, scenarios_data):
+        self.scenario_calls.append(scenarios_data)
+        return self.scenario
+
+    def show_message(self, message):
+        self.messages.append(message)
+
+
 class FakeLogger:
 
     def __init__(self, path):
@@ -27,24 +48,19 @@ class TestMain(unittest.TestCase):
         self.assertTrue(
             path.endswith(os.path.join("data", "settings.json"))
         )
-
         self.assertTrue(os.path.isabs(path))
 
     def test_get_data_path_rejects_empty_name(self):
         with self.assertRaises(ValueError):
             main._get_data_path(" ")
 
-    @patch("builtins.input", return_value="1")
     @patch("main.load_hospital")
-    def test_select_hospital_configuration(
-        self,
-        load_hospital,
-        user_input
-    ):
+    def test_select_hospital_configuration(self, load_hospital):
         hospital = FakeHospital()
         load_hospital.return_value = hospital
+        view = FakeView(configuration="1")
 
-        selected_hospital, constraints = main._select_configuration()
+        selected_hospital, constraints = main._select_configuration(view)
 
         load_hospital.assert_called_once_with(
             main._get_data_path("hospital.json")
@@ -52,8 +68,8 @@ class TestMain(unittest.TestCase):
 
         self.assertIs(selected_hospital, hospital)
         self.assertEqual(constraints, [])
+        self.assertEqual(view.configuration_calls, 1)
 
-    @patch("builtins.input", side_effect=["2", "VU3"])
     @patch("main.create_scenario")
     @patch("main.load_planning_start_date", return_value="2027-01-04")
     @patch("main.load_scenarios", return_value={"V01": {}, "VU3": {}})
@@ -61,13 +77,14 @@ class TestMain(unittest.TestCase):
         self,
         load_scenarios,
         load_start_date,
-        create_scenario,
-        user_input
+        create_scenario
     ):
         expected = (FakeHospital(), [object()])
         create_scenario.return_value = expected
 
-        result = main._select_configuration()
+        view = FakeView(configuration="2", scenario="VU3")
+
+        result = main._select_configuration(view)
 
         self.assertEqual(result, expected)
 
@@ -84,6 +101,14 @@ class TestMain(unittest.TestCase):
         load_start_date.assert_called_once_with(
             main._get_data_path("settings.json")
         )
+
+        self.assertEqual(len(view.scenario_calls), 1)
+
+    def test_select_configuration_rejects_unknown_choice(self):
+        with self.assertRaises(ValueError):
+            main._select_configuration(
+                FakeView(configuration="3")
+            )
 
     @patch("main.CLI")
     @patch("main.SchedulerController")
@@ -108,7 +133,9 @@ class TestMain(unittest.TestCase):
             constraints
         )
 
-        result = main.main()
+        view = FakeView()
+
+        result = main.main(view)
 
         self.assertEqual(result, 0)
 
@@ -120,12 +147,17 @@ class TestMain(unittest.TestCase):
         self.assertIsInstance(controller_args[3], FakeLogger)
 
         cli_class.assert_called_once_with(
-            scheduler_controller.return_value
+            scheduler_controller.return_value,
+            view
         )
 
         cli_class.return_value.run.assert_called_once_with()
 
-    @patch("main.CLI")
+        validate_configuration.assert_called_once_with(
+            hospital,
+            config
+        )
+
     @patch("main._select_configuration")
     @patch("main.load_settings", return_value=FakeConfig())
     @patch("main.validate_configuration", return_value=False)
@@ -133,31 +165,38 @@ class TestMain(unittest.TestCase):
         self,
         validate_configuration,
         load_settings,
-        select_configuration,
-        cli_class
+        select_configuration
     ):
         select_configuration.return_value = (
             FakeHospital(),
             []
         )
 
-        result = main.main()
+        view = FakeView()
+
+        result = main.main(view)
 
         self.assertEqual(result, 1)
-        cli_class.assert_not_called()
+        self.assertTrue(
+            any("není platná" in message for message in view.messages)
+        )
 
-    @patch("builtins.input", side_effect=["wrong", "1"])
-    @patch("main.load_hospital", return_value=FakeHospital())
-    def test_select_configuration_repeats_after_invalid_choice(
+    @patch(
+        "main._select_configuration",
+        side_effect=OSError("file missing")
+    )
+    @patch("main.load_settings", return_value=FakeConfig())
+    def test_main_reports_startup_error(
         self,
-        load_hospital,
-        user_input
+        load_settings,
+        select_configuration
     ):
-        hospital, constraints = main._select_configuration()
+        view = FakeView()
 
-        self.assertIsInstance(hospital, FakeHospital)
-        self.assertEqual(constraints, [])
-        self.assertEqual(user_input.call_count, 2)
+        result = main.main(view)
+
+        self.assertEqual(result, 1)
+        self.assertIn("file missing", view.messages[0])
 
 
 if __name__ == "__main__":
