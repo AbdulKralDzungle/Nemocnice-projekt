@@ -9,9 +9,9 @@ from models import Assignment, Doctor, Hospital, Schedule, Shift, ShiftType
 
 
 class FakeController:
-
-    def __init__(self, hospital, results=None):
+    def __init__(self, hospital, constraints=None, results=None):
         self.hospital = hospital
+        self.constraints = constraints if constraints is not None else []
         self.calls = []
         self.results = results if results is not None else []
         self.status = {
@@ -48,7 +48,6 @@ class FakeController:
 
 
 class TestCLI(unittest.TestCase):
-
     def setUp(self):
         doctor = Doctor(1, "Adam")
         shift = Shift("2027-01-04", ShiftType.DAY, 1)
@@ -66,7 +65,8 @@ class TestCLI(unittest.TestCase):
 
         self.controller = FakeController(
             self.hospital,
-            [self.schedule]
+            constraints=[],
+            results=[self.schedule]
         )
 
         self.view = ConsoleView()
@@ -103,9 +103,11 @@ class TestCLI(unittest.TestCase):
         with redirect_stdout(output):
             self.cli.handle_command("6")
 
-        self.assertIn("RUNNING", output.getvalue())
-        self.assertIn("Nalezená řešení: 1", output.getvalue())
-        self.assertIn("1.2 s", output.getvalue())
+        content = output.getvalue()
+
+        self.assertIn("RUNNING", content)
+        self.assertIn("Nalezená řešení: 1", content)
+        self.assertIn("1.2 s", content)
 
     def test_workers_command_displays_workers(self):
         output = io.StringIO()
@@ -126,7 +128,7 @@ class TestCLI(unittest.TestCase):
         self.assertIn("Rozvrh 1: PLATNÝ", content)
         self.assertIn("2027-01-04", content)
         self.assertIn("Adam", content)
-        self.assertIn("Kompletní rozvrhy: 1", content)
+        self.assertIn("Platné rozvrhy: 1", content)
 
     def test_results_command_handles_empty_results(self):
         self.controller.results = []
@@ -188,6 +190,13 @@ class TestCLI(unittest.TestCase):
         with self.assertRaises(TypeError):
             CLI(object())
 
+    def test_controller_without_constraints_is_rejected(self):
+        controller = FakeController(self.hospital)
+        del controller.constraints
+
+        with self.assertRaises(TypeError):
+            CLI(controller)
+
     def test_command_error_is_reported_without_exiting(self):
         def fail():
             raise RuntimeError("test error")
@@ -230,7 +239,6 @@ class TestCLI(unittest.TestCase):
 
 
 class TestConsoleView(unittest.TestCase):
-
     def test_configuration_selection_repeats_after_invalid_input(self):
         view = ConsoleView()
 
@@ -254,21 +262,15 @@ class TestConsoleView(unittest.TestCase):
 
         with patch(
             "builtins.input",
-            side_effect=["abc", "0", "2"]
+            side_effect=["abc", "0", "1"]
         ):
             with redirect_stdout(io.StringIO()) as output:
                 scenario_code = view.select_scenario(scenarios)
 
-        self.assertEqual(scenario_code, "V01")
+        self.assertEqual(scenario_code, "O4V")
         self.assertIn("O4V", output.getvalue())
-        self.assertIn(
-            "Zadejte číslo scénáře",
-            output.getvalue()
-        )
-        self.assertIn(
-            "Zadané číslo není v nabídce",
-            output.getvalue()
-        )
+        self.assertIn("Zadejte číslo scénáře", output.getvalue())
+        self.assertIn("Zadané číslo není v nabídce", output.getvalue())
 
     def test_scenario_selection_accepts_scenario_code(self):
         view = ConsoleView()

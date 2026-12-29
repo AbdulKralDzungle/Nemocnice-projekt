@@ -15,16 +15,23 @@ from commands import (
     StopCommand,
 )
 
+from models import (
+    Assignment,
+    Doctor,
+    Hospital,
+    Schedule,
+    Shift,
+    ShiftType
+)
+
 
 class TestCommandInterface(unittest.TestCase):
-
     def test_base_command_requires_execute_implementation(self):
         with self.assertRaises(NotImplementedError):
             Command().execute()
 
 
 class TestControllerCommands(unittest.TestCase):
-
     def setUp(self):
         self.controller = Mock()
         self.view = Mock()
@@ -76,16 +83,32 @@ class TestControllerCommands(unittest.TestCase):
 
 
 class TestDisplayCommands(unittest.TestCase):
-
     def setUp(self):
+        doctor = Doctor(1, "Adam")
+        shift = Shift("2027-01-04", ShiftType.DAY, 1)
+
+        self.hospital = Hospital(
+            "Testovací nemocnice",
+            [doctor],
+            [shift],
+            planning_days=1
+        )
+
+        self.schedule = Schedule([
+            Assignment(shift, [doctor])
+        ])
+
         self.controller = Mock()
         self.controller.get_status.return_value = {
             "status": "RUNNING",
             "workers": {1: "RUNNING"}
         }
+
         self.controller.get_solution_count.return_value = 3
-        self.controller.get_results.return_value = ["schedule"]
-        self.controller.hospital = "hospital"
+        self.controller.get_results.return_value = [self.schedule]
+        self.controller.hospital = self.hospital
+        self.controller.constraints = []
+
         self.view = Mock()
 
     def test_show_progress_command(self):
@@ -98,6 +121,7 @@ class TestDisplayCommands(unittest.TestCase):
             self.controller.get_status.return_value,
             3
         )
+
         self.assertTrue(result)
 
     def test_show_progress_rejects_invalid_status(self):
@@ -109,16 +133,56 @@ class TestDisplayCommands(unittest.TestCase):
                 self.view
             ).execute()
 
-    def test_show_results_command(self):
+    def test_show_results_command_checks_completeness_and_constraints(self):
         result = ShowResultsCommand(
             self.controller,
             self.view
         ).execute()
 
         self.view.show_results.assert_called_once_with(
-            ["schedule"],
-            "hospital"
+            [self.schedule],
+            [(True, True)]
         )
+
+        self.assertTrue(result)
+
+    def test_show_results_marks_schedule_invalid_when_constraint_fails(self):
+        constraint = Mock()
+        constraint.is_complete.return_value = False
+
+        self.controller.constraints = [constraint]
+
+        result = ShowResultsCommand(
+            self.controller,
+            self.view
+        ).execute()
+
+        self.view.show_results.assert_called_once_with(
+            [self.schedule],
+            [(True, False)]
+        )
+
+        constraint.is_complete.assert_called_once_with(
+            self.schedule,
+            self.hospital
+        )
+
+        self.assertTrue(result)
+
+    def test_show_results_handles_incomplete_schedule(self):
+        incomplete_schedule = Schedule()
+        self.controller.get_results.return_value = [incomplete_schedule]
+
+        result = ShowResultsCommand(
+            self.controller,
+            self.view
+        ).execute()
+
+        self.view.show_results.assert_called_once_with(
+            [incomplete_schedule],
+            [(False, False)]
+        )
+
         self.assertTrue(result)
 
     def test_show_workers_command(self):
@@ -130,6 +194,7 @@ class TestDisplayCommands(unittest.TestCase):
         self.view.show_workers.assert_called_once_with(
             {1: "RUNNING"}
         )
+
         self.assertTrue(result)
 
     def test_show_workers_rejects_invalid_status(self):
@@ -150,6 +215,7 @@ class TestDisplayCommands(unittest.TestCase):
         ).execute()
 
         self.view.show_menu.assert_called_once_with(menu_items)
+
         self.assertTrue(result)
 
     def test_exit_command(self):
@@ -162,6 +228,7 @@ class TestDisplayCommands(unittest.TestCase):
         self.view.show_message.assert_called_once_with(
             "Aplikace se ukončuje."
         )
+
         self.assertFalse(result)
 
 

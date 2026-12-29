@@ -4,6 +4,13 @@ from unittest.mock import patch
 
 import main
 
+from constraints import (
+    AvailabilityConstraint,
+    QualificationConstraint,
+    RestConstraint,
+    WorkloadConstraint,
+)
+
 
 class FakeHospital:
     pass
@@ -14,7 +21,6 @@ class FakeConfig:
 
 
 class FakeView:
-
     def __init__(self, configuration="1", scenario="V01"):
         self.configuration = configuration
         self.scenario = scenario
@@ -35,19 +41,18 @@ class FakeView:
 
 
 class FakeLogger:
-
     def __init__(self, path):
         self.path = path
 
 
 class TestMain(unittest.TestCase):
-
     def test_get_data_path(self):
         path = main._get_data_path("settings.json")
 
         self.assertTrue(
             path.endswith(os.path.join("data", "settings.json"))
         )
+
         self.assertTrue(os.path.isabs(path))
 
     def test_get_data_path_rejects_empty_name(self):
@@ -58,6 +63,7 @@ class TestMain(unittest.TestCase):
     def test_select_hospital_configuration(self, load_hospital):
         hospital = FakeHospital()
         load_hospital.return_value = hospital
+
         view = FakeView(configuration="1")
 
         selected_hospital, constraints = main._select_configuration(view)
@@ -67,7 +73,33 @@ class TestMain(unittest.TestCase):
         )
 
         self.assertIs(selected_hospital, hospital)
-        self.assertEqual(constraints, [])
+        self.assertEqual(len(constraints), 4)
+
+        self.assertIsInstance(
+            constraints[0],
+            AvailabilityConstraint
+        )
+
+        self.assertIsInstance(
+            constraints[1],
+            QualificationConstraint
+        )
+
+        self.assertIsInstance(
+            constraints[2],
+            WorkloadConstraint
+        )
+
+        self.assertIsInstance(
+            constraints[3],
+            RestConstraint
+        )
+
+        self.assertEqual(
+            constraints[3].max_shifts_per_day,
+            1
+        )
+
         self.assertEqual(view.configuration_calls, 1)
 
     @patch("main.create_scenario")
@@ -82,7 +114,10 @@ class TestMain(unittest.TestCase):
         expected = (FakeHospital(), [object()])
         create_scenario.return_value = expected
 
-        view = FakeView(configuration="2", scenario="VU3")
+        view = FakeView(
+            configuration="2",
+            scenario="VU3"
+        )
 
         result = main._select_configuration(view)
 
@@ -177,8 +212,12 @@ class TestMain(unittest.TestCase):
         result = main.main(view)
 
         self.assertEqual(result, 1)
+
         self.assertTrue(
-            any("není platná" in message for message in view.messages)
+            any(
+                "není platná" in message
+                for message in view.messages
+            )
         )
 
     @patch(
