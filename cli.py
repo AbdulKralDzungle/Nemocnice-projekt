@@ -1,4 +1,5 @@
 from commands import (
+    ChangeConfigurationCommand,
     ExitCommand,
     PauseCommand,
     RestartCommand,
@@ -17,49 +18,6 @@ class ConsoleView:
     Zajišťuje veškerou komunikaci s uživatelem v terminálu.
     """
 
-    CONFIGURATION_OPTIONS = (
-        ("1", "Načíst vlastní nemocnici z hospital.json"),
-        ("2", "Vybrat modelový scénář"),
-    )
-
-    def select_configuration(self):
-        """
-        Vstup:
-            Bez vstupních parametrů.
-
-        Výstup:
-            Vrátí číslo vybrané konfigurace.
-        """
-
-        valid_choices = {
-            number
-            for number, _ in self.CONFIGURATION_OPTIONS
-        }
-
-        while True:
-            lines = [
-                "",
-                "=== Výběr plánovací konfigurace ==="
-            ]
-
-            lines.extend(
-                f"{number} – {label}"
-                for number, label in self.CONFIGURATION_OPTIONS
-            )
-
-            self._display(lines)
-
-            choice = self._prompt(
-                "Vyberte konfiguraci: "
-            ).strip()
-
-            if choice in valid_choices:
-                return choice
-
-            self.show_message(
-                "Neplatná volba. Zadejte 1 nebo 2."
-            )
-
     def select_scenario(self, scenarios_data):
         """
         Vstup:
@@ -68,7 +26,6 @@ class ConsoleView:
         Výstup:
             Vrátí kód scénáře vybraného jeho číslem nebo kódem.
         """
-
         if not isinstance(scenarios_data, dict):
             raise TypeError(
                 "Data scénářů musí být slovník."
@@ -141,7 +98,6 @@ class ConsoleView:
         Výstup:
             Vrátí text příkazu zadaného uživatelem.
         """
-
         return self._prompt("Příkaz: ")
 
     def show_menu(self, menu_items):
@@ -152,7 +108,6 @@ class ConsoleView:
         Výstup:
             Zobrazí hlavní nabídku.
         """
-
         lines = [
             "",
             "=== Plánování lékařských služeb ==="
@@ -173,7 +128,6 @@ class ConsoleView:
         Výstup:
             Zobrazí zprávu uživateli.
         """
-
         self._display([message])
 
     def show_progress(self, status, fallback_solution_count):
@@ -185,7 +139,6 @@ class ConsoleView:
         Výstup:
             Zobrazí stav, počet řešení a dobu běhu.
         """
-
         lines = [
             "",
             "=== Stav výpočtu ===",
@@ -220,7 +173,6 @@ class ConsoleView:
         Výstup:
             Zobrazí rozvrhy a rozliší úplnost od platnosti pravidel.
         """
-
         if not results:
             self.show_message(
                 "Zatím nebylo nalezeno žádné řešení."
@@ -294,7 +246,6 @@ class ConsoleView:
         Výstup:
             Zobrazí stav jednotlivých pracovních procesů.
         """
-
         lines = [
             "",
             "=== Výpočetní pracovníci ==="
@@ -321,7 +272,6 @@ class ConsoleView:
         Výstup:
             Vypíše připravené řádky.
         """
-
         print(
             "\n".join(str(line) for line in lines)
         )
@@ -335,7 +285,6 @@ class ConsoleView:
         Výstup:
             Vrátí text zadaný uživatelem.
         """
-
         return input(message)
 
 
@@ -354,6 +303,7 @@ class CLI:
         ("7", "Zobrazit výsledky"),
         ("8", "Zobrazit pracovní procesy"),
         ("9", "Zobrazit nabídku"),
+        ("10", "Změnit plánovací konfiguraci"),
         ("0", "Ukončit aplikaci"),
     )
 
@@ -366,13 +316,13 @@ class CLI:
         Výstup:
             Vytvoří CLI a připraví dostupné příkazy.
         """
-
         self.controller = controller
 
         if view is None:
             view = ConsoleView()
 
         self.view = view
+        self.next_action = "exit"
         self.commands = self._create_commands()
 
     @property
@@ -388,7 +338,6 @@ class CLI:
         Výstup:
             Uloží ověřený controller.
         """
-
         required_methods = (
             "start",
             "pause",
@@ -428,7 +377,6 @@ class CLI:
         Výstup:
             Vytvoří slovník příkazů dostupných uživateli.
         """
-
         commands = {
             "1": StartCommand(self.controller, self.view),
             "2": PauseCommand(self.controller, self.view),
@@ -439,6 +387,7 @@ class CLI:
             "7": ShowResultsCommand(self.controller, self.view),
             "8": ShowWorkersCommand(self.controller, self.view),
             "9": ShowMenuCommand(self.view, self.MENU_ITEMS),
+            "10": ChangeConfigurationCommand(self.controller, self.view),
             "0": ExitCommand(self.controller, self.view),
         }
 
@@ -454,6 +403,9 @@ class CLI:
             "workers": "8",
             "menu": "9",
             "help": "9",
+            "config": "10",
+            "back": "10",
+            "reconfigure": "10",
             "exit": "0",
             "quit": "0",
         }
@@ -471,9 +423,8 @@ class CLI:
             Bez vstupních parametrů.
 
         Výstup:
-            Čte a provádí příkazy až do ukončení aplikace.
+            Vrátí exit při ukončení aplikace nebo configuration při návratu.
         """
-
         self.view.show_menu(self.MENU_ITEMS)
 
         while True:
@@ -482,10 +433,10 @@ class CLI:
 
             except (EOFError, KeyboardInterrupt):
                 self.handle_command("0")
-                return
+                return self.next_action
 
             if not self.handle_command(command):
-                return
+                return self.next_action
 
     def handle_command(self, command):
         """
@@ -495,7 +446,6 @@ class CLI:
         Výstup:
             Provede odpovídající Command a vrátí informaci o pokračování.
         """
-
         if not isinstance(command, str):
             raise TypeError(
                 "Příkaz musí být text."
@@ -514,7 +464,12 @@ class CLI:
             return True
 
         try:
-            return selected_command.execute()
+            should_continue = selected_command.execute()
+
+            if not should_continue:
+                self.next_action = selected_command.next_action
+
+            return should_continue
 
         except (OSError, RuntimeError, TypeError, ValueError) as error:
             self.view.show_message(
