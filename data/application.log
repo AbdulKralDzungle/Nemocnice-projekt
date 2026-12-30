@@ -596,3 +596,11 @@
 2026-12-29T20:48:40+01:00 | WORKER | 2 | Proces ukončen
 2026-12-29T20:48:40+01:00 | WORKER | 1 | Proces ukončen
 2026-12-29T20:48:40+01:00 | INFO | Výpočet ukončen: COMPLETED. Nalezeno řešení: 10.
+2026-12-30T17:10:00+01:00 | INFO | Výpočet byl zahájen.
+2026-12-30T17:10:00+01:00 | WORKER | 2 | Proces spuštěn
+2026-12-30T17:10:00+01:00 | WORKER | 1 | Proces spuštěn
+2026-12-30T17:10:00+01:00 | WORKER | 2 | Zpracovává kombinaci lékařů pro první směnu
+2026-12-30T17:10:00+01:00 | WORKER | 1 | Zpracovává kombinaci lékařů pro první směnu
+2026-12-30T17:10:00+01:00 | WORKER | 2 | Proces ukončen
+2026-12-30T17:10:00+01:00 | WORKER | 1 | Proces ukončen
+2026-12-30T17:10:00+01:00 | INFO | Výpočet ukončen: COMPLETED. Nalezeno řešení: 0.
