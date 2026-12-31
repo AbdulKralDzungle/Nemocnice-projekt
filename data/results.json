@@ -1,0 +1,208 @@
+{
+    "hospital": "Modelová nemocnice",
+    "planning_days": 2,
+    "exported_at": "2026-12-31T10:31:58+01:00",
+    "solution_count": 4,
+    "solutions": [
+        {
+            "number": 1,
+            "is_complete": true,
+            "assignments": [
+                {
+                    "date": "2027-01-04",
+                    "shift_type": "DAY",
+                    "required_doctors": 1,
+                    "doctors": [
+                        {
+                            "id": 1,
+                            "name": "Adam"
+                        }
+                    ]
+                },
+                {
+                    "date": "2027-01-04",
+                    "shift_type": "NIGHT",
+                    "required_doctors": 1,
+                    "doctors": [
+                        {
+                            "id": 2,
+                            "name": "Barbora"
+                        }
+                    ]
+                },
+                {
+                    "date": "2027-01-05",
+                    "shift_type": "DAY",
+                    "required_doctors": 1,
+                    "doctors": [
+                        {
+                            "id": 1,
+                            "name": "Adam"
+                        }
+                    ]
+                },
+                {
+                    "date": "2027-01-05",
+                    "shift_type": "NIGHT",
+                    "required_doctors": 1,
+                    "doctors": [
+                        {
+                            "id": 2,
+                            "name": "Barbora"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "number": 2,
+            "is_complete": true,
+            "assignments": [
+                {
+                    "date": "2027-01-04",
+                    "shift_type": "DAY",
+                    "required_doctors": 1,
+                    "doctors": [
+                        {
+                            "id": 1,
+                            "name": "Adam"
+                        }
+                    ]
+                },
+                {
+                    "date": "2027-01-04",
+                    "shift_type": "NIGHT",
+                    "required_doctors": 1,
+                    "doctors": [
+                        {
+                            "id": 2,
+                            "name": "Barbora"
+                        }
+                    ]
+                },
+                {
+                    "date": "2027-01-05",
+                    "shift_type": "DAY",
+                    "required_doctors": 1,
+                    "doctors": [
+                        {
+                            "id": 2,
+                            "name": "Barbora"
+                        }
+                    ]
+                },
+                {
+                    "date": "2027-01-05",
+                    "shift_type": "NIGHT",
+                    "required_doctors": 1,
+                    "doctors": [
+                        {
+                            "id": 1,
+                            "name": "Adam"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "number": 3,
+            "is_complete": true,
+            "assignments": [
+                {
+                    "date": "2027-01-04",
+                    "shift_type": "DAY",
+                    "required_doctors": 1,
+                    "doctors": [
+                        {
+                            "id": 2,
+                            "name": "Barbora"
+                        }
+                    ]
+                },
+                {
+                    "date": "2027-01-04",
+                    "shift_type": "NIGHT",
+                    "required_doctors": 1,
+                    "doctors": [
+                        {
+                            "id": 1,
+                            "name": "Adam"
+                        }
+                    ]
+                },
+                {
+                    "date": "2027-01-05",
+                    "shift_type": "DAY",
+                    "required_doctors": 1,
+                    "doctors": [
+                        {
+                            "id": 1,
+                            "name": "Adam"
+                        }
+                    ]
+                },
+                {
+                    "date": "2027-01-05",
+                    "shift_type": "NIGHT",
+                    "required_doctors": 1,
+                    "doctors": [
+                        {
+                            "id": 2,
+                            "name": "Barbora"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "number": 4,
+            "is_complete": true,
+            "assignments": [
+                {
+                    "date": "2027-01-04",
+                    "shift_type": "DAY",
+                    "required_doctors": 1,
+                    "doctors": [
+                        {
+                            "id": 2,
+                            "name": "Barbora"
+                        }
+                    ]
+                },
+                {
+                    "date": "2027-01-04",
+                    "shift_type": "NIGHT",
+                    "required_doctors": 1,
+                    "doctors": [
+                        {
+                            "id": 1,
+                            "name": "Adam"
+                        }
+                    ]
+                },
+                {
+                    "date": "2027-01-05",
+                    "shift_type": "DAY",
+                    "required_doctors": 1,
+                    "doctors": [
+                        {
+                            "id": 2,
+                            "name": "Barbora"
+                        }
+                    ]
+                },
+                {
+                    "date": "2027-01-05",
+                    "shift_type": "NIGHT",
+                    "required_doctors": 1,
+                    "doctors": [
+                        {
+                            "id": 1,
+                            "name": "Adam"
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}
