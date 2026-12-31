@@ -97,11 +97,16 @@ def _create_doctors(doctor_data_list, dates):
 
     for data in doctor_data_list:
         allowed_types = data.get("allowed_shift_types")
+        doctor_id = data["id"]
+        doctor_name = data.get("name")
+
+        if not isinstance(doctor_name, str) or not doctor_name.strip():
+            doctor_name = f"Lékař {doctor_id}"
 
         doctors.append(
             Doctor(
-                id=data["id"],
-                name=data["name"],
+                id=doctor_id,
+                name=doctor_name,
                 qualifications=set(data.get("qualifications", [])),
                 unavailable_days=_get_unavailable_days(data, dates),
                 max_shifts=data.get("max_shifts"),

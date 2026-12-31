@@ -1,3 +1,4 @@
+import copy
 import os
 import unittest
 from datetime import date, timedelta
@@ -70,22 +71,22 @@ class TestScenarios(unittest.TestCase):
 
     def test_vt2_availability_and_workload(self):
         hospital, constraints = self.create("VT2")
-        doctors = {doctor.name: doctor for doctor in hospital.doctors}
+        doctors = {doctor.id: doctor for doctor in hospital.doctors}
 
         self.assertEqual(
-            doctors["Adam"].unavailable_days,
+            doctors[1].unavailable_days,
             {self.get_date(0), self.get_date(2)}
         )
         self.assertEqual(
-            doctors["Barbora"].unavailable_days,
+            doctors[2].unavailable_days,
             {self.get_date(5), self.get_date(6)}
         )
         self.assertEqual(
-            doctors["Cyril"].allowed_shift_types,
+            doctors[3].allowed_shift_types,
             {ShiftType.NIGHT}
         )
-        self.assertEqual(doctors["David"].min_shifts, 2)
-        self.assertEqual(doctors["Eva"].max_shifts, 3)
+        self.assertEqual(doctors[4].min_shifts, 2)
+        self.assertEqual(doctors[5].max_shifts, 3)
 
         rest = self.get_constraint(constraints, RestConstraint)
         self.assertTrue(rest.prevent_night_to_day)
@@ -93,18 +94,18 @@ class TestScenarios(unittest.TestCase):
 
     def test_vu3_qualifications_and_relationships(self):
         hospital, constraints = self.create("VU3")
-        doctors = {doctor.name: doctor for doctor in hospital.doctors}
+        doctors = {doctor.id: doctor for doctor in hospital.doctors}
 
         self.assertEqual(
-            doctors["Eva"].unavailable_days,
+            doctors[5].unavailable_days,
             {self.get_date(1), self.get_date(3)}
         )
         self.assertEqual(
-            doctors["Filip"].unavailable_days,
+            doctors[6].unavailable_days,
             {self.get_date(5), self.get_date(6)}
         )
         self.assertEqual(
-            doctors["Hana"].allowed_shift_types,
+            doctors[8].allowed_shift_types,
             {ShiftType.DAY}
         )
         self.assertTrue(all(
@@ -127,31 +128,31 @@ class TestScenarios(unittest.TestCase):
 
     def test_o4v_rules(self):
         hospital, constraints = self.create("O4V")
-        doctors = {doctor.name: doctor for doctor in hospital.doctors}
+        doctors = {doctor.id: doctor for doctor in hospital.doctors}
 
         self.assertEqual(
-            doctors["Adam"].unavailable_days,
+            doctors[1].unavailable_days,
             {self.get_date(offset) for offset in range(7, 14)}
         )
         self.assertEqual(
-            doctors["Barbora"].unavailable_days,
+            doctors[2].unavailable_days,
             {self.get_date(0), self.get_date(7), self.get_date(14)}
         )
         self.assertNotIn(
             self.get_date(21),
-            doctors["Barbora"].unavailable_days
+            doctors[2].unavailable_days
         )
-        self.assertEqual(doctors["David"].max_shifts, 8)
+        self.assertEqual(doctors[4].max_shifts, 8)
         self.assertEqual(
-            doctors["Hana"].allowed_shift_types,
+            doctors[8].allowed_shift_types,
             {ShiftType.DAY}
         )
         self.assertEqual(
-            doctors["Ivan"].preferred_shifts,
+            doctors[9].preferred_shifts,
             {ShiftType.NIGHT}
         )
         self.assertEqual(
-            doctors["Jana"].preferred_shifts,
+            doctors[10].preferred_shifts,
             {ShiftType.DAY}
         )
 
@@ -184,7 +185,6 @@ class TestScenarios(unittest.TestCase):
 
     def test_r5x_friday_cannot_be_filled(self):
         hospital, constraints = self.create("R5X")
-        doctors = {doctor.name: doctor for doctor in hospital.doctors}
         friday = self.get_date(4)
 
         available = [
@@ -192,8 +192,8 @@ class TestScenarios(unittest.TestCase):
             if friday not in doctor.unavailable_days
         ]
         self.assertEqual(
-            {doctor.name for doctor in available},
-            {"Eva", "Filip"}
+            {doctor.id for doctor in available},
+            {5, 6}
         )
 
         friday_shifts = [
@@ -208,6 +208,23 @@ class TestScenarios(unittest.TestCase):
 
         self.assertFalse(
             rest.is_valid(partial_schedule, second_assignment, hospital)
+        )
+
+    def test_missing_doctor_names_use_id_based_fallback(self):
+        scenarios_data = copy.deepcopy(self.scenarios_data)
+
+        for doctor_data in scenarios_data["V01"]["doctors"]:
+            doctor_data.pop("name", None)
+
+        hospital, constraints = create_scenario(
+            "V01",
+            scenarios_data,
+            self.start_date
+        )
+
+        self.assertEqual(
+            [doctor.name for doctor in hospital.doctors],
+            ["Lékař 1", "Lékař 2"]
         )
 
     def test_invalid_scenario_and_start_date_are_rejected(self):
