@@ -2,6 +2,7 @@
 from commands import (
     BackToMainMenuCommand,
     ExitCommand,
+    ExportResultsCommand,
     PauseCommand,
     RestartCommand,
     ResumeCommand,
@@ -329,6 +330,7 @@ class CLI:
         ("7", "Zobrazit výsledky"),
         ("8", "Zobrazit pracovní procesy"),
         ("9", "Zpět do hlavního menu"),
+        ("10", "Exportovat rozvrhy do JSON"),
         ("0", "Ukončit aplikaci"),
     )
 
@@ -403,6 +405,7 @@ class CLI:
             "7": ShowResultsCommand(self.controller, self.view),
             "8": ShowWorkersCommand(self.controller, self.view),
             "9": BackToMainMenuCommand(self.controller, self.view),
+            "10": ExportResultsCommand(self.controller, self.view),
             "0": ExitCommand(self.controller, self.view),
         }
 
@@ -416,6 +419,7 @@ class CLI:
             "progress": "6",
             "results": "7",
             "workers": "8",
+            "export": "10",
             "menu": "9",
             "mainmenu": "9",
             "exit": "0",

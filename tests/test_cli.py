@@ -74,7 +74,7 @@ class TestCLI(unittest.TestCase):
         self.cli = CLI(self.controller, self.view)
 
     def test_commands_are_command_objects(self):
-        for command_number in map(str, range(10)):
+        for command_number in map(str, range(11)):
             self.assertIsInstance(
                 self.cli.commands[command_number],
                 Command
@@ -97,6 +97,30 @@ class TestCLI(unittest.TestCase):
             self.cli.commands["start"],
             self.cli.commands["1"]
         )
+
+    def test_export_alias_calls_same_command(self):
+        self.assertIs(
+            self.cli.commands["export"],
+            self.cli.commands["10"]
+        )
+
+    def test_export_command_displays_output_path(self):
+        output = io.StringIO()
+        output_path = "/tmp/results.json"
+
+        with patch(
+            "commands.export_schedules",
+            return_value=output_path
+        ) as export_schedules:
+            with redirect_stdout(output):
+                result = self.cli.handle_command("10")
+
+        export_schedules.assert_called_once_with(
+            [self.schedule],
+            self.hospital
+        )
+        self.assertTrue(result)
+        self.assertIn(output_path, output.getvalue())
 
     def test_progress_command_displays_status(self):
         output = io.StringIO()

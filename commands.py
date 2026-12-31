@@ -1,3 +1,5 @@
+from exporter import export_schedules
+
 
 class Command:
     """Základní rozhraní příkazu."""
@@ -272,3 +274,36 @@ class ExitCommand(Command):
         self.view.show_message("Aplikace se ukončuje.")
         return False
 
+
+class ExportResultsCommand(Command):
+    """Exportuje nalezené rozvrhy do JSON souboru."""
+
+    def __init__(self, controller, view):
+        """
+        Vstup:
+            controller – řadič plánování
+            view – uživatelské rozhraní
+
+        Výstup:
+            Vytvoří příkaz pro export nalezených rozvrhů.
+        """
+        self.controller = controller
+        self.view = view
+
+    def execute(self):
+        """
+        Vstup:
+            Bez vstupních parametrů.
+
+        Výstup:
+            Uloží nalezené rozvrhy do JSON souboru a zobrazí cestu.
+        """
+        output_path = export_schedules(
+            self.controller.get_results(),
+            self.controller.hospital
+        )
+
+        self.view.show_message(
+            f"Rozvrhy byly exportovány do souboru: {output_path}"
+        )
+        return True

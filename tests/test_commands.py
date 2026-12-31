@@ -1,9 +1,10 @@
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from commands import (
     Command,
     ExitCommand,
+    ExportResultsCommand,
     PauseCommand,
     RestartCommand,
     ResumeCommand,
@@ -230,6 +231,44 @@ class TestDisplayCommands(unittest.TestCase):
         )
 
         self.assertFalse(result)
+
+
+class TestExportResultsCommand(unittest.TestCase):
+    def test_export_results_command(self):
+        controller = Mock()
+        controller.get_results.return_value = ["schedule"]
+        controller.hospital = "hospital"
+        view = Mock()
+
+        with patch(
+            "commands.export_schedules",
+            return_value="/tmp/results.json"
+        ) as export_schedules:
+            result = ExportResultsCommand(controller, view).execute()
+
+        export_schedules.assert_called_once_with(
+            ["schedule"],
+            "hospital"
+        )
+        view.show_message.assert_called_once_with(
+            "Rozvrhy byly exportovány do souboru: /tmp/results.json"
+        )
+        self.assertTrue(result)
+
+    def test_export_results_command_propagates_export_error(self):
+        controller = Mock()
+        controller.get_results.return_value = []
+        controller.hospital = "hospital"
+        view = Mock()
+
+        with patch(
+            "commands.export_schedules",
+            side_effect=OSError("Nelze vytvořit soubor")
+        ):
+            with self.assertRaises(OSError):
+                ExportResultsCommand(controller, view).execute()
+
+        view.show_message.assert_not_called()
 
 
 if __name__ == "__main__":
