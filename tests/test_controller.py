@@ -87,6 +87,18 @@ class TestSchedulerController(SchedulerController):
         )
 
 
+class ContinuousSchedulerController(SchedulerController):
+
+    def _create_solver(self):
+        return FakeParallelSolver(
+            self.hospital,
+            self.constraints,
+            self.config.worker_count,
+            self.logger,
+            solution_count=None
+        )
+
+
 class TestController(unittest.TestCase):
 
     def setUp(self):
@@ -176,6 +188,33 @@ class TestController(unittest.TestCase):
         self.assertEqual(controller.status, RunStatus.COMPLETED)
         self.assertEqual(controller.get_solution_count(), 3)
 
+    def test_elapsed_time_does_not_increase_while_paused(self):
+        controller = ContinuousSchedulerController(
+            self.hospital,
+            self.config
+        )
+
+        controller.start()
+        time.sleep(0.06)
+        controller.pause()
+        paused_elapsed = controller.elapsed_seconds
+
+        time.sleep(0.15)
+
+        self.assertAlmostEqual(
+            controller.elapsed_seconds,
+            paused_elapsed,
+            delta=0.02
+        )
+
+        controller.resume()
+        time.sleep(0.06)
+
+        self.assertGreater(controller.elapsed_seconds, paused_elapsed)
+
+        controller.stop()
+        self.assertTrue(controller.wait(2))
+
     def test_stop_while_paused(self):
         controller = TestSchedulerController(
             self.hospital,
@@ -223,6 +262,42 @@ class TestController(unittest.TestCase):
         )
 
         controller.start()
+        self.assertTrue(controller.wait(2))
+
+        self.assertEqual(controller.status, RunStatus.STOPPED)
+        self.assertEqual(
+            controller.termination_reason,
+            "TIMEOUT_REACHED"
+        )
+
+    def test_timeout_does_not_include_paused_time(self):
+        config = SearchConfig(
+            SearchMode.TIMEOUT,
+            1,
+            timeout_seconds=0.2
+        )
+
+        controller = TestSchedulerController(
+            self.hospital,
+            config
+        )
+
+        controller.start()
+        time.sleep(0.07)
+        controller.pause()
+        paused_elapsed = controller.elapsed_seconds
+
+        time.sleep(0.25)
+
+        self.assertEqual(controller.status, RunStatus.PAUSED)
+        self.assertFalse(controller.wait(0.01))
+        self.assertAlmostEqual(
+            controller.elapsed_seconds,
+            paused_elapsed,
+            delta=0.02
+        )
+
+        controller.resume()
         self.assertTrue(controller.wait(2))
 
         self.assertEqual(controller.status, RunStatus.STOPPED)

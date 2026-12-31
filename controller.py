@@ -31,8 +31,8 @@ class SchedulerController:
         self._results = []
         self._solutions_found = 0
         self._termination_reason = None
-        self._started_at = None
-        self._finished_at = None
+        self._elapsed_before_start = 0.0
+        self._active_started_at = None
         self._timeout_reached = False
         self._user_stop_requested = False
 
@@ -141,15 +141,36 @@ class SchedulerController:
     @property
     def elapsed_seconds(self):
         with self._state_lock:
-            if self._started_at is None:
-                return 0.0
+            return self._get_elapsed_seconds()
 
-            end_time = self._finished_at
+    def _get_elapsed_seconds(self):
+        """
+        Vstup:
+            Bez vstupních parametrů.
 
-            if end_time is None:
-                end_time = time.monotonic()
+        Výstup:
+            Vrátí dobu aktivního výpočtu bez času stráveného pauzou.
+        """
+        elapsed = self._elapsed_before_start
 
-            return end_time - self._started_at
+        if self._active_started_at is not None:
+            elapsed += time.monotonic() - self._active_started_at
+
+        return elapsed
+
+    def _pause_timer(self):
+        """
+        Vstup:
+            Bez vstupních parametrů.
+
+        Výstup:
+            Uloží dosavadní aktivní dobu a zastaví měření času.
+        """
+        if self._active_started_at is None:
+            return
+
+        self._elapsed_before_start = self._get_elapsed_seconds()
+        self._active_started_at = None
 
     def start(self):
         """
@@ -182,10 +203,11 @@ class SchedulerController:
             self._timeout_reached = False
             self._user_stop_requested = False
 
-            self._started_at = time.monotonic()
-            self._finished_at = None
+            self._elapsed_before_start = 0.0
+            self._active_started_at = None
 
             self._solver = self._create_solver()
+            self._active_started_at = time.monotonic()
             self._status = RunStatus.RUNNING
 
             self._search_thread = threading.Thread(
@@ -209,6 +231,7 @@ class SchedulerController:
             if self._status != RunStatus.RUNNING:
                 raise RuntimeError("Pozastavit lze pouze běžící výpočet.")
 
+            self._pause_timer()
             self._resume_event.clear()
             self._status = RunStatus.PAUSED
 
@@ -227,6 +250,7 @@ class SchedulerController:
             if self._status != RunStatus.PAUSED:
                 raise RuntimeError("Obnovit lze pouze pozastavený výpočet.")
 
+            self._active_started_at = time.monotonic()
             self._resume_event.set()
             self._status = RunStatus.RUNNING
 
@@ -408,21 +432,30 @@ class SchedulerController:
             timeout_seconds – maximální délka výpočtu v sekundách
 
         Výstup:
-            Po uplynutí limitu požádá worker procesy o ukončení.
+            Po uplynutí aktivního časového limitu ukončí hledání.
         """
 
-        if self._timeout_cancel_event.wait(timeout_seconds):
-            return
+        while not self._timeout_cancel_event.is_set():
+            if not self._resume_event.wait(0.05):
+                continue
 
-        with self._state_lock:
-            if self._status not in (RunStatus.RUNNING, RunStatus.PAUSED):
+            with self._state_lock:
+                if self._status != RunStatus.RUNNING:
+                    continue
+
+                remaining = timeout_seconds - self._get_elapsed_seconds()
+
+                if remaining <= 0:
+                    self._timeout_reached = True
+                    self._stop_event.set()
+                    self._resume_event.set()
+                    self._log_warning(
+                        "Byl dosažen časový limit výpočtu."
+                    )
+                    return
+
+            if self._timeout_cancel_event.wait(min(remaining, 0.05)):
                 return
-
-            self._timeout_reached = True
-            self._stop_event.set()
-            self._resume_event.set()
-
-            self._log_warning("Byl dosažen časový limit výpočtu.")
 
     def _finish_run(self, error):
         """
@@ -434,6 +467,8 @@ class SchedulerController:
         """
 
         with self._state_lock:
+            self._pause_timer()
+
             if error is not None:
                 self._status = RunStatus.FAILED
                 self._termination_reason = (
@@ -457,8 +492,6 @@ class SchedulerController:
             else:
                 self._status = RunStatus.COMPLETED
                 self._termination_reason = "SEARCH_EXHAUSTED"
-
-            self._finished_at = time.monotonic()
 
             self._log_info(
                 f"Výpočet ukončen: {self._status.name}. "
