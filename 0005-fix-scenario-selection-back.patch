@@ -1,0 +1,81 @@
+diff --git a/main.py b/main.py
+index c2753e2..3e794dc 100644
+--- a/main.py
++++ b/main.py
+@@ -123,6 +123,9 @@ def main(view=None):
+ 
+                 scenario_code = view.select_scenario(scenarios_data)
+ 
++                if scenario_code is None:
++                    continue
++
+                 active_hospital, active_constraints = create_scenario(
+                     scenario_code,
+                     scenarios_data,
+diff --git a/tests/test_cli.py b/tests/test_cli.py
+index 1dbf164..39077c6 100644
+--- a/tests/test_cli.py
++++ b/tests/test_cli.py
+@@ -292,7 +292,7 @@ class TestConsoleView(unittest.TestCase):
+ 
+         with patch(
+             "builtins.input",
+-            side_effect=["abc", "0", "1"]
++            side_effect=["abc", "3", "1"]
+         ):
+             with redirect_stdout(io.StringIO()) as output:
+                 scenario_code = view.select_scenario(scenarios)
+@@ -302,6 +302,16 @@ class TestConsoleView(unittest.TestCase):
+         self.assertIn("Zadejte číslo scénáře", output.getvalue())
+         self.assertIn("Zadané číslo není v nabídce", output.getvalue())
+ 
++    def test_scenario_selection_can_return_to_main_menu(self):
++        view = ConsoleView()
++
++        with patch("builtins.input", return_value="0"):
++            with redirect_stdout(io.StringIO()) as output:
++                result = view.select_scenario({"V01": {}})
++
++        self.assertIsNone(result)
++        self.assertIn("0 – Zpět do hlavního menu", output.getvalue())
++
+     def test_scenario_selection_accepts_scenario_code(self):
+         view = ConsoleView()
+         scenarios = {"V01": {}, "O4V": {}}
+diff --git a/tests/test_main.py b/tests/test_main.py
+index 27b6963..c1cddd6 100644
+--- a/tests/test_main.py
++++ b/tests/test_main.py
+@@ -129,6 +129,32 @@ class TestMain(unittest.TestCase):
+         self.assertEqual(cli_class.return_value.run.call_count, 1)
+         self.assertGreaterEqual(len(view.main_menu_states), 4)
+ 
++    def test_scenario_selection_can_return_to_main_menu(self):
++        view = FakeView(["1", "2", "0", "0"], scenario=None)
++        hospital = FakeHospital()
++
++        with patch("main.load_settings", return_value=object()), \
++             patch("main.load_scenarios", return_value={"V01": {}}), \
++             patch(
++                 "main.load_planning_start_date",
++                 return_value="2027-01-04"
++             ), \
++             patch("main.load_hospital", return_value=hospital), \
++             patch("main.create_scenario") as create_scenario:
++
++            result = main.main(view)
++
++        self.assertEqual(result, 0)
++        create_scenario.assert_not_called()
++        self.assertEqual(
++            view.main_menu_states,
++            [
++                (None, None),
++                ("Testovací nemocnice", None),
++                ("Testovací nemocnice", None),
++            ]
++        )
++
+     def test_scenario_cannot_be_selected_before_hospital(self):
+         view = FakeView(["2", "0"])
+ 

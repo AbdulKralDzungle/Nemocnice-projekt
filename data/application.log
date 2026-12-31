@@ -686,3 +686,53 @@
 2026-12-31T09:47:38+01:00 | WORKER | 2 | Proces ukončen
 2026-12-31T09:47:38+01:00 | WORKER | 1 | Proces ukončen
 2026-12-31T09:47:38+01:00 | INFO | Výpočet ukončen: STOPPED. Nalezeno řešení: 0.
+2026-12-31T10:04:35+01:00 | INFO | Výpočet byl zahájen.
+2026-12-31T10:04:35+01:00 | WORKER | 1 | Proces spuštěn
+2026-12-31T10:04:35+01:00 | WORKER | 1 | Zpracovává kombinaci lékařů pro první směnu
+2026-12-31T10:04:35+01:00 | WORKER | 2 | Proces spuštěn
+2026-12-31T10:04:35+01:00 | WORKER | 1 | Zpracovává kombinaci lékařů pro první směnu
+2026-12-31T10:04:35+01:00 | WORKER | 2 | Zpracovává kombinaci lékařů pro první směnu
+2026-12-31T10:04:35+01:00 | WORKER | 1 | Zpracovává kombinaci lékařů pro první směnu
+2026-12-31T10:04:35+01:00 | WORKER | 2 | Zpracovává kombinaci lékařů pro první směnu
+2026-12-31T10:04:35+01:00 | WORKER | 1 | Zpracovává kombinaci lékařů pro první směnu
+2026-12-31T10:04:35+01:00 | WORKER | 2 | Zpracovává kombinaci lékařů pro první směnu
+2026-12-31T10:04:35+01:00 | WORKER | 1 | Zpracovává kombinaci lékařů pro první směnu
+2026-12-31T10:04:35+01:00 | WORKER | 2 | Zpracovává kombinaci lékařů pro první směnu
+2026-12-31T10:04:35+01:00 | WORKER | 1 | Zpracovává kombinaci lékařů pro první směnu
+2026-12-31T10:04:50+01:00 | INFO | Bylo požádáno o ukončení výpočtu.
+2026-12-31T10:04:50+01:00 | WORKER | 1 | Proces ukončen
+2026-12-31T10:04:50+01:00 | WORKER | 2 | Proces ukončen
+2026-12-31T10:04:50+01:00 | INFO | Výpočet ukončen: STOPPED. Nalezeno řešení: 0.
+2026-12-31T10:05:16+01:00 | INFO | Výpočet byl zahájen.
+2026-12-31T10:05:16+01:00 | WORKER | 1 | Proces spuštěn
+2026-12-31T10:05:16+01:00 | WORKER | 2 | Proces spuštěn
+2026-12-31T10:05:16+01:00 | WORKER | 1 | Zpracovává kombinaci lékařů pro první směnu
+2026-12-31T10:05:16+01:00 | WORKER | 2 | Zpracovává kombinaci lékařů pro první směnu
+2026-12-31T10:05:21+01:00 | WORKER | 2 | Proces ukončen
+2026-12-31T10:05:21+01:00 | WORKER | 1 | Proces ukončen
+2026-12-31T10:05:21+01:00 | INFO | Bylo požádáno o ukončení výpočtu.
+2026-12-31T10:05:21+01:00 | INFO | Výpočet ukončen: STOPPED. Nalezeno řešení: 0.
+2026-12-31T10:06:04+01:00 | INFO | Výpočet byl zahájen.
+2026-12-31T10:06:04+01:00 | WORKER | 2 | Proces spuštěn
+2026-12-31T10:06:04+01:00 | WORKER | 1 | Proces spuštěn
+2026-12-31T10:06:04+01:00 | WORKER | 1 | Zpracovává kombinaci lékařů pro první směnu
+2026-12-31T10:06:04+01:00 | WORKER | 2 | Zpracovává kombinaci lékařů pro první směnu
+2026-12-31T10:06:04+01:00 | WORKER | 1 | Proces ukončen
+2026-12-31T10:06:04+01:00 | SOLUTION | 1
+2026-12-31T10:06:04+01:00 | WORKER | 2 | Proces ukončen
+2026-12-31T10:06:04+01:00 | SOLUTION | 2
+2026-12-31T10:06:04+01:00 | SOLUTION | 3
+2026-12-31T10:06:04+01:00 | SOLUTION | 4
+2026-12-31T10:06:04+01:00 | INFO | Výpočet ukončen: COMPLETED. Nalezeno řešení: 4.
+2026-12-31T10:17:17+01:00 | INFO | Výpočet byl zahájen.
+2026-12-31T10:17:17+01:00 | WORKER | 1 | Proces spuštěn
+2026-12-31T10:17:17+01:00 | WORKER | 1 | Zpracovává kombinaci lékařů pro první směnu
+2026-12-31T10:17:17+01:00 | WORKER | 2 | Proces spuštěn
+2026-12-31T10:17:17+01:00 | WORKER | 1 | Zpracovává kombinaci lékařů pro první směnu
+2026-12-31T10:17:17+01:00 | SOLUTION | 1
+2026-12-31T10:17:17+01:00 | WORKER | 2 | Proces ukončen
+2026-12-31T10:17:17+01:00 | WORKER | 1 | Proces ukončen
+2026-12-31T10:17:17+01:00 | SOLUTION | 2
+2026-12-31T10:17:17+01:00 | SOLUTION | 3
+2026-12-31T10:17:17+01:00 | SOLUTION | 4
+2026-12-31T10:17:17+01:00 | INFO | Výpočet ukončen: COMPLETED. Nalezeno řešení: 4.
