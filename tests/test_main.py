@@ -129,6 +129,32 @@ class TestMain(unittest.TestCase):
         self.assertEqual(cli_class.return_value.run.call_count, 1)
         self.assertGreaterEqual(len(view.main_menu_states), 4)
 
+    def test_scenario_selection_can_return_to_main_menu(self):
+        view = FakeView(["1", "2", "0", "0"], scenario=None)
+        hospital = FakeHospital()
+
+        with patch("main.load_settings", return_value=object()), \
+             patch("main.load_scenarios", return_value={"V01": {}}), \
+             patch(
+                 "main.load_planning_start_date",
+                 return_value="2027-01-04"
+             ), \
+             patch("main.load_hospital", return_value=hospital), \
+             patch("main.create_scenario") as create_scenario:
+
+            result = main.main(view)
+
+        self.assertEqual(result, 0)
+        create_scenario.assert_not_called()
+        self.assertEqual(
+            view.main_menu_states,
+            [
+                (None, None),
+                ("Testovací nemocnice", None),
+                ("Testovací nemocnice", None),
+            ]
+        )
+
     def test_scenario_cannot_be_selected_before_hospital(self):
         view = FakeView(["2", "0"])
 

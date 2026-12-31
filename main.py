@@ -123,6 +123,9 @@ def main(view=None):
 
                 scenario_code = view.select_scenario(scenarios_data)
 
+                if scenario_code is None:
+                    continue
+
                 active_hospital, active_constraints = create_scenario(
                     scenario_code,
                     scenarios_data,

@@ -292,7 +292,7 @@ class TestConsoleView(unittest.TestCase):
 
         with patch(
             "builtins.input",
-            side_effect=["abc", "0", "1"]
+            side_effect=["abc", "3", "1"]
         ):
             with redirect_stdout(io.StringIO()) as output:
                 scenario_code = view.select_scenario(scenarios)
@@ -301,6 +301,16 @@ class TestConsoleView(unittest.TestCase):
         self.assertIn("O4V", output.getvalue())
         self.assertIn("Zadejte číslo scénáře", output.getvalue())
         self.assertIn("Zadané číslo není v nabídce", output.getvalue())
+
+    def test_scenario_selection_can_return_to_main_menu(self):
+        view = ConsoleView()
+
+        with patch("builtins.input", return_value="0"):
+            with redirect_stdout(io.StringIO()) as output:
+                result = view.select_scenario({"V01": {}})
+
+        self.assertIsNone(result)
+        self.assertIn("0 – Zpět do hlavního menu", output.getvalue())
 
     def test_scenario_selection_accepts_scenario_code(self):
         view = ConsoleView()
