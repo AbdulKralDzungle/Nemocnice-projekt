@@ -1,11 +1,6 @@
+
 class Command:
-    """
-    Základní rozhraní příkazu.
-
-    Každý konkrétní příkaz implementuje metodu execute().
-    """
-
-    next_action = "continue"
+    """Základní rozhraní příkazu."""
 
     def execute(self):
         """
@@ -13,15 +8,13 @@ class Command:
             Bez vstupních parametrů.
 
         Výstup:
-            Provede příkaz a vrátí informaci, zda má CLI pokračovat.
+            Provede příkaz a vrátí informaci o pokračování CLI.
         """
         raise NotImplementedError
 
 
 class ControllerCommand(Command):
-    """
-    Společný základ příkazů, které volají metodu controlleru.
-    """
+    """Společný základ příkazů ovládajících controller."""
 
     action_name = None
     success_message = None
@@ -33,7 +26,7 @@ class ControllerCommand(Command):
             view – uživatelské rozhraní
 
         Výstup:
-            Vytvoří příkaz pracující s controllerem.
+            Vytvoří příkaz navázaný na controller a view.
         """
         self.controller = controller
         self.view = view
@@ -44,7 +37,7 @@ class ControllerCommand(Command):
             Bez vstupních parametrů.
 
         Výstup:
-            Zavolá odpovídající metodu controlleru a zobrazí zprávu.
+            Provede akci controlleru a zobrazí potvrzení.
         """
         getattr(self.controller, self.action_name)()
         self.view.show_message(self.success_message)
@@ -52,54 +45,70 @@ class ControllerCommand(Command):
 
 
 class StartCommand(ControllerCommand):
-    """
-    Spustí hledání rozvrhů.
-    """
+    """Spustí hledání rozvrhů."""
 
     action_name = "start"
     success_message = "Výpočet byl spuštěn."
 
 
 class PauseCommand(ControllerCommand):
-    """
-    Pozastaví hledání rozvrhů.
-    """
+    """Pozastaví hledání rozvrhů."""
 
     action_name = "pause"
     success_message = "Výpočet byl pozastaven."
 
 
 class ResumeCommand(ControllerCommand):
-    """
-    Obnoví pozastavené hledání.
-    """
+    """Obnoví pozastavené hledání."""
 
     action_name = "resume"
     success_message = "Výpočet byl obnoven."
 
 
 class RestartCommand(ControllerCommand):
-    """
-    Restartuje hledání rozvrhů.
-    """
+    """Restartuje hledání rozvrhů."""
 
     action_name = "restart"
     success_message = "Výpočet byl restartován."
 
 
 class StopCommand(ControllerCommand):
-    """
-    Ukončí hledání rozvrhů.
-    """
+    """Ukončí hledání rozvrhů."""
 
     action_name = "stop"
     success_message = "Výpočet byl ukončen."
 
 
+class BackToMainMenuCommand(Command):
+    """Bezpečně ukončí výpočetní režim a vrátí se do hlavního menu."""
+
+    def __init__(self, controller, view):
+        """
+        Vstup:
+            controller – řadič aktuálního výpočtu
+            view – uživatelské rozhraní
+
+        Výstup:
+            Vytvoří příkaz pro návrat do hlavního menu.
+        """
+        self.controller = controller
+        self.view = view
+
+    def execute(self):
+        """
+        Vstup:
+            Bez vstupních parametrů.
+
+        Výstup:
+            Zastaví výpočet a požádá CLI o návrat do hlavního menu.
+        """
+        self.controller.stop()
+        self.view.show_message("Návrat do hlavního menu.")
+        return False
+
+
 class ShowProgressCommand(Command):
-    """
-    Zobrazí stav a průběh hledání.
-    """
+    """Zobrazí stav a průběh hledání."""
 
     def __init__(self, controller, view):
         """
@@ -136,9 +145,7 @@ class ShowProgressCommand(Command):
 
 
 class ShowResultsCommand(Command):
-    """
-    Zobrazí nalezené rozvrhy.
-    """
+    """Zobrazí nalezené rozvrhy."""
 
     def __init__(self, controller, view):
         """
@@ -147,7 +154,7 @@ class ShowResultsCommand(Command):
             view – uživatelské rozhraní
 
         Výstup:
-            Vytvoří příkaz pro zobrazení a kontrolu výsledků.
+            Vytvoří příkaz pro zobrazení výsledků.
         """
         self.controller = controller
         self.view = view
@@ -167,14 +174,10 @@ class ShowResultsCommand(Command):
 
         for schedule in results:
             is_complete = schedule.is_complete(hospital)
-            is_valid = is_complete
-
-            if is_valid:
-                for constraint in constraints:
-                    if not constraint.is_complete(schedule, hospital):
-                        is_valid = False
-                        break
-
+            is_valid = is_complete and all(
+                constraint.is_complete(schedule, hospital)
+                for constraint in constraints
+            )
             validation_results.append((is_complete, is_valid))
 
         self.view.show_results(results, validation_results)
@@ -182,9 +185,7 @@ class ShowResultsCommand(Command):
 
 
 class ShowWorkersCommand(Command):
-    """
-    Zobrazí stav výpočetních procesů.
-    """
+    """Zobrazí stav pracovních procesů."""
 
     def __init__(self, controller, view):
         """
@@ -193,7 +194,7 @@ class ShowWorkersCommand(Command):
             view – uživatelské rozhraní
 
         Výstup:
-            Vytvoří příkaz pro zobrazení výpočetních procesů.
+            Vytvoří příkaz pro zobrazení workerů.
         """
         self.controller = controller
         self.view = view
@@ -204,7 +205,7 @@ class ShowWorkersCommand(Command):
             Bez vstupních parametrů.
 
         Výstup:
-            Předá stavy výpočetních procesů uživatelskému rozhraní.
+            Zobrazí stavy výpočetních workerů.
         """
         status = self.controller.get_status()
 
@@ -218,18 +219,16 @@ class ShowWorkersCommand(Command):
 
 
 class ShowMenuCommand(Command):
-    """
-    Znovu zobrazí hlavní nabídku.
-    """
+    """Znovu zobrazí nabídku řízení výpočtu."""
 
     def __init__(self, view, menu_items):
         """
         Vstup:
             view – uživatelské rozhraní
-            menu_items – čísla a popisy příkazů
+            menu_items – položky nabídky řízení výpočtu
 
         Výstup:
-            Vytvoří příkaz pro opětovné zobrazení nabídky.
+            Vytvoří příkaz pro zobrazení nabídky.
         """
         self.view = view
         self.menu_items = menu_items
@@ -240,50 +239,14 @@ class ShowMenuCommand(Command):
             Bez vstupních parametrů.
 
         Výstup:
-            Zobrazí hlavní nabídku.
+            Zobrazí nabídku řízení výpočtu.
         """
         self.view.show_menu(self.menu_items)
         return True
 
 
-class ChangeConfigurationCommand(Command):
-    """
-    Ukončí výpočet a vrátí uživatele k výběru scénáře.
-    """
-
-    next_action = "configuration"
-
-    def __init__(self, controller, view):
-        """
-        Vstup:
-            controller – řadič plánování
-            view – uživatelské rozhraní
-
-        Výstup:
-            Vytvoří příkaz pro návrat k výběru konfigurace.
-        """
-        self.controller = controller
-        self.view = view
-
-    def execute(self):
-        """
-        Vstup:
-            Bez vstupních parametrů.
-
-        Výstup:
-            Bezpečně ukončí aktuální výpočet a vrátí řízení aplikaci.
-        """
-        self.controller.stop()
-        self.view.show_message("Návrat k výběru plánovací konfigurace.")
-        return False
-
-
 class ExitCommand(Command):
-    """
-    Ukončí aplikaci CLI.
-    """
-
-    next_action = "exit"
+    """Ukončí aplikaci."""
 
     def __init__(self, controller, view):
         """
@@ -303,8 +266,9 @@ class ExitCommand(Command):
             Bez vstupních parametrů.
 
         Výstup:
-            Ukončí výpočet a vrátí požadavek na ukončení aplikace.
+            Zastaví výpočet a ukončí CLI.
         """
         self.controller.stop()
         self.view.show_message("Aplikace se ukončuje.")
         return False
+

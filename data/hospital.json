@@ -1,37 +1,147 @@
 {
-  "name": "Nemocnice",
+  "name": "Modelová nemocnice",
   "planning_days": 2,
   "doctors": [
     {
       "id": 1,
       "name": "Adam",
       "qualifications": [
-        "chirurgie"
+        "surgeon"
       ],
       "unavailable_days": [],
-      "max_shifts": 4,
+      "max_shifts": null,
       "min_shifts": 0,
       "allowed_shift_types": [
         "DAY",
         "NIGHT"
       ],
-      "preferred_shifts": [
-        "DAY"
-      ]
+      "preferred_shifts": []
     },
     {
       "id": 2,
       "name": "Barbora",
       "qualifications": [
-        "chirurgie"
+        "surgeon"
       ],
       "unavailable_days": [
         "2026-12-26"
       ],
-      "max_shifts": 4,
+      "max_shifts": null,
       "min_shifts": 0,
       "allowed_shift_types": [
-        "DAY"
+        "DAY",
+        "NIGHT"
+      ],
+      "preferred_shifts": []
+    },
+    {
+      "id": 3,
+      "name": "Cyril",
+      "qualifications": [
+        "surgeon"
+      ],
+      "unavailable_days": [],
+      "max_shifts": null,
+      "min_shifts": 0,
+      "allowed_shift_types": [
+        "DAY",
+        "NIGHT"
+      ],
+      "preferred_shifts": []
+    },
+    {
+      "id": 4,
+      "name": "David",
+      "qualifications": [],
+      "unavailable_days": [],
+      "max_shifts": null,
+      "min_shifts": 0,
+      "allowed_shift_types": [
+        "DAY",
+        "NIGHT"
+      ],
+      "preferred_shifts": []
+    },
+    {
+      "id": 5,
+      "name": "Eva",
+      "qualifications": [],
+      "unavailable_days": [],
+      "max_shifts": null,
+      "min_shifts": 0,
+      "allowed_shift_types": [
+        "DAY",
+        "NIGHT"
+      ],
+      "preferred_shifts": []
+    },
+    {
+      "id": 6,
+      "name": "Filip",
+      "qualifications": [],
+      "unavailable_days": [],
+      "max_shifts": null,
+      "min_shifts": 0,
+      "allowed_shift_types": [
+        "DAY",
+        "NIGHT"
+      ],
+      "preferred_shifts": []
+    },
+    {
+      "id": 7,
+      "name": "Gabriela",
+      "qualifications": [
+        "surgeon",
+        "intensive_medicine"
+      ],
+      "unavailable_days": [],
+      "max_shifts": null,
+      "min_shifts": 0,
+      "allowed_shift_types": [
+        "DAY",
+        "NIGHT"
+      ],
+      "preferred_shifts": []
+    },
+    {
+      "id": 8,
+      "name": "Hana",
+      "qualifications": [
+        "anaesthesiology"
+      ],
+      "unavailable_days": [],
+      "max_shifts": null,
+      "min_shifts": 0,
+      "allowed_shift_types": [
+        "DAY",
+        "NIGHT"
+      ],
+      "preferred_shifts": []
+    },
+    {
+      "id": 9,
+      "name": "Ivan",
+      "qualifications": [],
+      "unavailable_days": [],
+      "max_shifts": null,
+      "min_shifts": 0,
+      "allowed_shift_types": [
+        "DAY",
+        "NIGHT"
+      ],
+      "preferred_shifts": []
+    },
+    {
+      "id": 10,
+      "name": "Jana",
+      "qualifications": [],
+      "unavailable_days": [],
+      "max_shifts": null,
+      "min_shifts": 0,
+      "allowed_shift_types": [
+        "DAY",
+        "NIGHT"
       ],
       "preferred_shifts": []
     }
@@ -42,7 +152,7 @@
       "shift_type": "DAY",
       "required_doctors": 1,
       "required_qualifications": [
-        "chirurgie"
+        "surgeon"
       ]
     },
     {

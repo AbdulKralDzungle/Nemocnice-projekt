@@ -1,10 +1,10 @@
+
 from commands import (
-    ChangeConfigurationCommand,
+    BackToMainMenuCommand,
     ExitCommand,
     PauseCommand,
     RestartCommand,
     ResumeCommand,
-    ShowMenuCommand,
     ShowProgressCommand,
     ShowResultsCommand,
     ShowWorkersCommand,
@@ -15,39 +15,96 @@ from commands import (
 
 class ConsoleView:
     """
-    Zajišťuje veškerou komunikaci s uživatelem v terminálu.
+    Zajišťuje komunikaci s uživatelem v terminálu.
     """
+
+    MAIN_MENU_ITEMS = (
+        ("1", "Vybrat nemocnici"),
+        ("2", "Vybrat scénář"),
+        ("3", "Použít vlastní směny nemocnice"),
+        ("4", "Otevřít řízení výpočtu"),
+        ("0", "Ukončit aplikaci"),
+    )
+
+    def show_main_menu(self, hospital_name=None, scenario_name=None):
+        """
+        Vstup:
+            hospital_name – název vybrané nemocnice
+            scenario_name – název vybraného scénáře
+
+        Výstup:
+            Zobrazí hlavní nabídku a aktuální výběr.
+        """
+        lines = [
+            "",
+            "=== Hlavní menu ===",
+            f"Nemocnice: {hospital_name or 'Nevybrána'}",
+            f"Scénář: {scenario_name or 'Nevybrán'}",
+        ]
+
+        lines.extend(
+            f"{number} – {label}"
+            for number, label in self.MAIN_MENU_ITEMS
+        )
+
+        self._display(lines)
+
+    def read_main_menu_command(self):
+        """
+        Vstup:
+            Bez vstupních parametrů.
+
+        Výstup:
+            Vrátí příkaz zadaný v hlavním menu.
+        """
+        return self._prompt("Hlavní menu – volba: ").strip()
+
+    def select_hospital(self):
+        """
+        Vstup:
+            Bez vstupních parametrů.
+
+        Výstup:
+            Potvrdí výběr nemocnice z hospital.json nebo vrátí False.
+        """
+        self._display([
+            "",
+            "Dostupná nemocnice:",
+            "1 – Nemocnice z data/hospital.json",
+            "0 – Zpět do hlavního menu",
+        ])
+
+        while True:
+            choice = self._prompt("Vyberte nemocnici: ").strip()
+
+            if choice == "1":
+                return True
+
+            if choice == "0":
+                return False
+
+            self.show_message("Neplatná volba. Zadejte 1 nebo 0.")
 
     def select_scenario(self, scenarios_data):
         """
         Vstup:
-            scenarios_data – scénáře načtené ze souboru JSON
+            scenarios_data – dostupné scénáře načtené z JSON
 
         Výstup:
-            Vrátí kód scénáře vybraného jeho číslem nebo kódem.
+            Vrátí kód scénáře vybraného číslem nebo kódem.
         """
         if not isinstance(scenarios_data, dict):
-            raise TypeError(
-                "Data scénářů musí být slovník."
-            )
+            raise TypeError("Data scénářů musí být slovník.")
 
         scenario_codes = sorted(scenarios_data)
 
         if not scenario_codes:
-            raise ValueError(
-                "Není dostupný žádný scénář."
-            )
+            raise ValueError("Není dostupný žádný scénář.")
 
         while True:
-            lines = [
-                "",
-                "Dostupné scénáře:"
-            ]
+            lines = ["", "Dostupné scénáře:"]
 
-            for index, code in enumerate(
-                scenario_codes,
-                start=1
-            ):
+            for index, code in enumerate(scenario_codes, start=1):
                 scenario = scenarios_data[code]
 
                 if isinstance(scenario, dict):
@@ -57,20 +114,20 @@ class ConsoleView:
                     name = code
                     description = ""
 
-                lines.append(
-                    f"{index} – {code}: {name}"
-                )
+                lines.append(f"{index} – {code}: {name}")
 
                 if description:
-                    lines.append(
-                        f"    {description}"
-                    )
+                    lines.append(f"    {description}")
 
+            lines.append("0 – Zpět do hlavního menu")
             self._display(lines)
 
             choice = self._prompt(
-                "Vyberte číslo scénáře nebo zadejte jeho kód: "
+                "Vyberte číslo scénáře nebo jeho kód: "
             ).strip()
+
+            if choice == "0":
+                return None
 
             if choice.upper() in scenario_codes:
                 return choice.upper()
@@ -86,9 +143,7 @@ class ConsoleView:
             if 1 <= selected_index <= len(scenario_codes):
                 return scenario_codes[selected_index - 1]
 
-            self.show_message(
-                "Zadané číslo není v nabídce."
-            )
+            self.show_message("Zadané číslo není v nabídce.")
 
     def read_command(self):
         """
@@ -96,7 +151,7 @@ class ConsoleView:
             Bez vstupních parametrů.
 
         Výstup:
-            Vrátí text příkazu zadaného uživatelem.
+            Vrátí příkaz zadaný uživatelem.
         """
         return self._prompt("Příkaz: ")
 
@@ -106,11 +161,11 @@ class ConsoleView:
             menu_items – čísla a popisy dostupných příkazů
 
         Výstup:
-            Zobrazí hlavní nabídku.
+            Zobrazí nabídku řízení výpočtu.
         """
         lines = [
             "",
-            "=== Plánování lékařských služeb ==="
+            "=== Řízení plánování lékařských služeb ===",
         ]
 
         lines.extend(
@@ -133,7 +188,7 @@ class ConsoleView:
     def show_progress(self, status, fallback_solution_count):
         """
         Vstup:
-            status – informace o stavu výpočtu
+            status – informace o aktuálním stavu výpočtu
             fallback_solution_count – počet nalezených řešení
 
         Výstup:
@@ -147,20 +202,13 @@ class ConsoleView:
                 "Nalezená řešení: "
                 f"{status.get('solutions_found', fallback_solution_count)}"
             ),
-            (
-                "Doba běhu: "
-                f"{status.get('elapsed_seconds', 0):.1f} s"
-            ),
+            f"Doba běhu: {status.get('elapsed_seconds', 0):.1f} s",
         ]
 
-        termination_reason = status.get(
-            "termination_reason"
-        )
+        termination_reason = status.get("termination_reason")
 
         if termination_reason:
-            lines.append(
-                f"Důvod ukončení: {termination_reason}"
-            )
+            lines.append(f"Důvod ukončení: {termination_reason}")
 
         self._display(lines)
 
@@ -168,52 +216,38 @@ class ConsoleView:
         """
         Vstup:
             results – nalezené rozvrhy
-            validation_results – dvojice (úplnost, platnost) pro každý rozvrh
+            validation_results – dvojice úplnosti a platnosti rozvrhů
 
         Výstup:
-            Zobrazí rozvrhy a rozliší úplnost od platnosti pravidel.
+            Zobrazí rozvrhy a souhrn jejich platnosti.
         """
         if not results:
-            self.show_message(
-                "Zatím nebylo nalezeno žádné řešení."
-            )
+            self.show_message("Zatím nebylo nalezeno žádné řešení.")
             return
 
         valid_count = 0
         incomplete_count = 0
         invalid_count = 0
 
-        lines = [
-            "",
-            "=== Nalezené rozvrhy ==="
-        ]
+        lines = ["", "=== Nalezené rozvrhy ==="]
 
-        for index, schedule in enumerate(
-            results,
-            start=1
-        ):
+        for index, schedule in enumerate(results, start=1):
             is_complete, is_valid = validation_results[index - 1]
 
             if is_valid:
                 label = "PLATNÝ"
                 valid_count += 1
-
             elif not is_complete:
                 label = "NEÚPLNÝ"
                 incomplete_count += 1
-
             else:
                 label = "NEPLATNÝ – PORUŠUJE OMEZENÍ"
                 invalid_count += 1
 
-            lines.extend([
-                "",
-                f"Rozvrh {index}: {label}"
-            ])
+            lines.extend(["", f"Rozvrh {index}: {label}"])
 
             for assignment in schedule.assignments:
                 shift = assignment.shift
-
                 doctors = ", ".join(
                     doctor.name
                     for doctor in assignment.doctors
@@ -230,10 +264,7 @@ class ConsoleView:
             f"Celkem rozvrhů: {len(results)}",
             f"Platné rozvrhy: {valid_count}",
             f"Neúplné rozvrhy: {incomplete_count}",
-            (
-                "Rozvrhy porušující omezení: "
-                f"{invalid_count}"
-            ),
+            f"Rozvrhy porušující omezení: {invalid_count}",
         ])
 
         self._display(lines)
@@ -241,15 +272,12 @@ class ConsoleView:
     def show_workers(self, workers):
         """
         Vstup:
-            workers – slovník stavů pracovních procesů
+            workers – slovník stavů výpočetních procesů
 
         Výstup:
-            Zobrazí stav jednotlivých pracovních procesů.
+            Zobrazí stav jednotlivých workerů.
         """
-        lines = [
-            "",
-            "=== Výpočetní pracovníci ==="
-        ]
+        lines = ["", "=== Výpočetní pracovníci ==="]
 
         lines.extend(
             f"Worker {worker_id}: {worker_status}"
@@ -272,9 +300,7 @@ class ConsoleView:
         Výstup:
             Vypíše připravené řádky.
         """
-        print(
-            "\n".join(str(line) for line in lines)
-        )
+        print("\n".join(str(line) for line in lines))
 
     @staticmethod
     def _prompt(message):
@@ -290,7 +316,7 @@ class ConsoleView:
 
 class CLI:
     """
-    Přijímá uživatelské příkazy a spouští příslušné Command objekty.
+    Přijímá příkazy pro řízení jednoho výpočtu.
     """
 
     MENU_ITEMS = (
@@ -302,8 +328,7 @@ class CLI:
         ("6", "Zobrazit stav a průběh"),
         ("7", "Zobrazit výsledky"),
         ("8", "Zobrazit pracovní procesy"),
-        ("9", "Zobrazit nabídku"),
-        ("10", "Změnit plánovací konfiguraci"),
+        ("9", "Zpět do hlavního menu"),
         ("0", "Ukončit aplikaci"),
     )
 
@@ -317,12 +342,7 @@ class CLI:
             Vytvoří CLI a připraví dostupné příkazy.
         """
         self.controller = controller
-
-        if view is None:
-            view = ConsoleView()
-
-        self.view = view
-        self.next_action = "exit"
+        self.view = view if view is not None else ConsoleView()
         self.commands = self._create_commands()
 
     @property
@@ -358,14 +378,10 @@ class CLI:
             )
 
         if not hasattr(value, "hospital"):
-            raise TypeError(
-                "Controller musí poskytovat nemocnici."
-            )
+            raise TypeError("Controller musí poskytovat nemocnici.")
 
         if not hasattr(value, "constraints"):
-            raise TypeError(
-                "Controller musí poskytovat omezení."
-            )
+            raise TypeError("Controller musí poskytovat omezení.")
 
         self._controller = value
 
@@ -375,7 +391,7 @@ class CLI:
             Bez vstupních parametrů.
 
         Výstup:
-            Vytvoří slovník příkazů dostupných uživateli.
+            Vytvoří příkazy a jejich textové alternativy.
         """
         commands = {
             "1": StartCommand(self.controller, self.view),
@@ -386,8 +402,7 @@ class CLI:
             "6": ShowProgressCommand(self.controller, self.view),
             "7": ShowResultsCommand(self.controller, self.view),
             "8": ShowWorkersCommand(self.controller, self.view),
-            "9": ShowMenuCommand(self.view, self.MENU_ITEMS),
-            "10": ChangeConfigurationCommand(self.controller, self.view),
+            "9": BackToMainMenuCommand(self.controller, self.view),
             "0": ExitCommand(self.controller, self.view),
         }
 
@@ -402,10 +417,7 @@ class CLI:
             "results": "7",
             "workers": "8",
             "menu": "9",
-            "help": "9",
-            "config": "10",
-            "back": "10",
-            "reconfigure": "10",
+            "mainmenu": "9",
             "exit": "0",
             "quit": "0",
         }
@@ -423,20 +435,29 @@ class CLI:
             Bez vstupních parametrů.
 
         Výstup:
-            Vrátí exit při ukončení aplikace nebo configuration při návratu.
+            Vrátí main_menu při návratu do hlavního menu, jinak exit.
         """
         self.view.show_menu(self.MENU_ITEMS)
 
         while True:
             try:
                 command = self.view.read_command()
-
             except (EOFError, KeyboardInterrupt):
                 self.handle_command("0")
-                return self.next_action
+                return "exit"
 
-            if not self.handle_command(command):
-                return self.next_action
+            normalized = command.strip().lower()
+
+            if normalized in ("9", "menu", "mainmenu"):
+                if not self.handle_command(command):
+                    return "main_menu"
+                continue
+
+            if normalized in ("0", "exit", "quit"):
+                self.handle_command(command)
+                return "exit"
+
+            self.handle_command(command)
 
     def handle_command(self, command):
         """
@@ -444,12 +465,10 @@ class CLI:
             command – příkaz zadaný uživatelem
 
         Výstup:
-            Provede odpovídající Command a vrátí informaci o pokračování.
+            Provede příkaz a vrátí informaci o pokračování CLI.
         """
         if not isinstance(command, str):
-            raise TypeError(
-                "Příkaz musí být text."
-            )
+            raise TypeError("Příkaz musí být text.")
 
         selected_command = self.commands.get(
             command.strip().lower()
@@ -458,22 +477,15 @@ class CLI:
         if selected_command is None:
             if command.strip():
                 self.view.show_message(
-                    "Neznámý příkaz. Zobrazte nabídku příkazem 9."
+                    "Neznámý příkaz. Pro návrat použijte 9."
                 )
-
             return True
 
         try:
-            should_continue = selected_command.execute()
-
-            if not should_continue:
-                self.next_action = selected_command.next_action
-
-            return should_continue
-
+            return selected_command.execute()
         except (OSError, RuntimeError, TypeError, ValueError) as error:
             self.view.show_message(
                 f"Operaci se nepodařilo provést: {error}"
             )
-
             return True
+

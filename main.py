@@ -1,6 +1,13 @@
+
 import os
 
 from cli import CLI, ConsoleView
+from constraints import (
+    AvailabilityConstraint,
+    QualificationConstraint,
+    RestConstraint,
+    WorkloadConstraint,
+)
 from config import (
     load_hospital,
     load_planning_start_date,
@@ -16,10 +23,10 @@ from scenarios import create_scenario
 def _get_data_path(file_name):
     """
     Vstup:
-        file_name – název souboru uloženého ve složce data
+        file_name – název souboru ve složce data
 
     Výstup:
-        Vrátí absolutní cestu k souboru.
+        Vrátí absolutní cestu ke konfiguračnímu souboru.
     """
     if not isinstance(file_name, str) or not file_name.strip():
         raise ValueError("Název souboru musí být neprázdný text.")
@@ -28,42 +35,43 @@ def _get_data_path(file_name):
     return os.path.join(project_directory, "data", file_name)
 
 
-def _select_configuration(view=None):
+def _create_hospital_constraints():
     """
     Vstup:
-        view – rozhraní pro výběr scénáře a zobrazení zpráv
+        Bez vstupních parametrů.
 
     Výstup:
-        Vrátí nemocnici a omezení sestavené z nemocnice a scénáře.
+        Vrátí základní omezení pro vlastní směny nemocnice.
     """
-    if view is None:
-        view = ConsoleView()
+    return [
+        AvailabilityConstraint(),
+        QualificationConstraint(),
+        WorkloadConstraint(),
+        RestConstraint(max_shifts_per_day=1),
+    ]
 
-    hospital = load_hospital(_get_data_path("hospital.json"))
-    view.show_message(f"Načtena nemocnice: {hospital.name}")
 
-    scenarios_data = load_scenarios(_get_data_path("scenarios.json"))
-    scenario_code = view.select_scenario(scenarios_data)
+def _create_controller(hospital, config, constraints):
+    """
+    Vstup:
+        hospital – nemocnice s lékaři a směnami
+        config – nastavení vyhledávání
+        constraints – pravidla plánování
 
-    planning_start_date = load_planning_start_date(
-        _get_data_path("settings.json")
-    )
-
-    return create_scenario(
-        hospital,
-        scenario_code,
-        scenarios_data,
-        planning_start_date
-    )
+    Výstup:
+        Vytvoří controller a připojí aplikační logger.
+    """
+    logger = AppLogger(_get_data_path("application.log"))
+    return SchedulerController(hospital, config, constraints, logger)
 
 
 def main(view=None):
     """
     Vstup:
-        view – uživatelské rozhraní nebo None pro výchozí terminál
+        view – uživatelské rozhraní, výchozí je ConsoleView
 
     Výstup:
-        Spouští opakované plánování do ukončení aplikace.
+        Řídí hlavní menu, výběr nemocnice, scénářů a výpočet.
         Vrátí 0 při normálním ukončení, jinak 1.
     """
     if view is None:
@@ -71,38 +79,131 @@ def main(view=None):
 
     try:
         config = load_settings(_get_data_path("settings.json"))
-        logger = AppLogger(_get_data_path("application.log"))
-
-        while True:
-            hospital, constraints = _select_configuration(view)
-
-            if not validate_configuration(hospital, config):
-                raise ValueError(
-                    "Vybraná konfigurace nemocnice není platná pro plánování."
-                )
-
-            controller = SchedulerController(
-                hospital,
-                config,
-                constraints,
-                logger
-            )
-
-            next_action = CLI(controller, view).run()
-
-            if next_action != "configuration":
-                return 0
-
-    except (OSError, TypeError, ValueError, RuntimeError) as error:
-        view.show_message(
-            f"Aplikaci se nepodařilo spustit: {error}"
+        scenarios_data = load_scenarios(_get_data_path("scenarios.json"))
+        planning_start_date = load_planning_start_date(
+            _get_data_path("settings.json")
         )
+    except (OSError, TypeError, ValueError, RuntimeError) as error:
+        view.show_message(f"Konfiguraci se nepodařilo načíst: {error}")
         return 1
 
-    except (EOFError, KeyboardInterrupt):
-        view.show_message("Aplikace byla ukončena uživatelem.")
-        return 0
+    hospital = None
+    active_hospital = None
+    active_constraints = None
+    selected_scenario = None
+
+    while True:
+        view.show_main_menu(
+            hospital.name if hospital is not None else None,
+            selected_scenario
+        )
+
+        try:
+            choice = view.read_main_menu_command().strip()
+
+            if choice == "1":
+                if not view.select_hospital():
+                    continue
+
+                hospital = load_hospital(_get_data_path("hospital.json"))
+                active_hospital = None
+                active_constraints = None
+                selected_scenario = None
+
+                view.show_message(
+                    f"Nemocnice '{hospital.name}' byla načtena."
+                )
+
+            elif choice == "2":
+                if hospital is None:
+                    view.show_message(
+                        "Nejprve vyberte nemocnici v hlavním menu."
+                    )
+                    continue
+
+                scenario_code = view.select_scenario(scenarios_data)
+
+                active_hospital, active_constraints = create_scenario(
+                    scenario_code,
+                    scenarios_data,
+                    planning_start_date,
+                    hospital=hospital
+                )
+
+                if not validate_configuration(active_hospital, config):
+                    raise ValueError(
+                        "Vybraná kombinace nemocnice a scénáře není platná."
+                    )
+
+                selected_scenario = scenario_code
+
+                view.show_message(
+                    f"Scénář {scenario_code} byl nastaven."
+                )
+
+            elif choice == "3":
+                if hospital is None:
+                    view.show_message(
+                        "Nejprve vyberte nemocnici v hlavním menu."
+                    )
+                    continue
+
+                if not hospital.shifts:
+                    view.show_message(
+                        "Vybraná nemocnice nemá definované vlastní směny."
+                    )
+                    continue
+
+                active_hospital = hospital
+                active_constraints = _create_hospital_constraints()
+
+                if not validate_configuration(active_hospital, config):
+                    raise ValueError(
+                        "Vlastní směny nemocnice nejsou platnou konfigurací."
+                    )
+
+                selected_scenario = "Vlastní směny"
+
+                view.show_message(
+                    "Budou použity vlastní směny nemocnice."
+                )
+
+            elif choice == "4":
+                if active_hospital is None:
+                    view.show_message(
+                        "Nejprve vyberte nemocnici a scénář, "
+                        "nebo vlastní směny."
+                    )
+                    continue
+
+                controller = _create_controller(
+                    active_hospital,
+                    config,
+                    active_constraints
+                )
+
+                result = CLI(controller, view).run()
+
+                if result == "exit":
+                    return 0
+
+            elif choice == "0":
+                view.show_message("Aplikace se ukončuje.")
+                return 0
+
+            else:
+                view.show_message("Neplatná volba hlavního menu.")
+
+        except (OSError, TypeError, ValueError, RuntimeError) as error:
+            view.show_message(
+                f"Operaci se nepodařilo provést: {error}"
+            )
+
+        except (EOFError, KeyboardInterrupt):
+            view.show_message("Aplikace se ukončuje.")
+            return 0
 
 
 if __name__ == "__main__":
     raise SystemExit(main())
+

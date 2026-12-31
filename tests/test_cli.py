@@ -1,3 +1,4 @@
+
 import io
 import unittest
 from contextlib import redirect_stdout
@@ -142,14 +143,15 @@ class TestCLI(unittest.TestCase):
             output.getvalue()
         )
 
-    def test_menu_command_displays_menu(self):
+    def test_main_menu_command_stops_controller(self):
         output = io.StringIO()
 
         with redirect_stdout(output):
             result = self.cli.handle_command("9")
 
-        self.assertTrue(result)
-        self.assertIn("Spustit výpočet", output.getvalue())
+        self.assertFalse(result)
+        self.assertEqual(self.controller.calls, ["stop"])
+        self.assertIn("Návrat do hlavního menu", output.getvalue())
 
     def test_exit_command_stops_controller(self):
         output = io.StringIO()
@@ -210,6 +212,20 @@ class TestCLI(unittest.TestCase):
         self.assertTrue(result)
         self.assertIn("test error", output.getvalue())
 
+    def test_run_returns_to_main_menu(self):
+        output = io.StringIO()
+
+        with patch.object(
+            self.view,
+            "read_command",
+            side_effect=["start", "9"]
+        ):
+            with redirect_stdout(output):
+                result = self.cli.run()
+
+        self.assertEqual(result, "main_menu")
+        self.assertEqual(self.controller.calls, ["start", "stop"])
+
     def test_run_reads_commands_until_exit(self):
         output = io.StringIO()
 
@@ -219,12 +235,10 @@ class TestCLI(unittest.TestCase):
             side_effect=["start", "exit"]
         ):
             with redirect_stdout(output):
-                self.cli.run()
+                result = self.cli.run()
 
-        self.assertEqual(
-            self.controller.calls,
-            ["start", "stop"]
-        )
+        self.assertEqual(result, "exit")
+        self.assertEqual(self.controller.calls, ["start", "stop"])
 
     def test_run_exits_on_end_of_input(self):
         with patch.object(
@@ -239,18 +253,34 @@ class TestCLI(unittest.TestCase):
 
 
 class TestConsoleView(unittest.TestCase):
-    def test_configuration_selection_repeats_after_invalid_input(self):
+    def test_hospital_selection_repeats_after_invalid_input(self):
         view = ConsoleView()
 
         with patch(
             "builtins.input",
-            side_effect=["wrong", "2"]
+            side_effect=["wrong", "1"]
         ):
             with redirect_stdout(io.StringIO()) as output:
-                choice = view.select_configuration()
+                selected = view.select_hospital()
 
-        self.assertEqual(choice, "2")
+        self.assertTrue(selected)
         self.assertIn("Neplatná volba", output.getvalue())
+
+    def test_hospital_selection_can_return_to_main_menu(self):
+        view = ConsoleView()
+
+        with patch("builtins.input", return_value="0"):
+            self.assertFalse(view.select_hospital())
+
+    def test_main_menu_shows_hospital_and_scenario(self):
+        output = io.StringIO()
+
+        with redirect_stdout(output):
+            ConsoleView().show_main_menu("Nemocnice", "V01")
+
+        self.assertIn("Nemocnice: Nemocnice", output.getvalue())
+        self.assertIn("Scénář: V01", output.getvalue())
+        self.assertIn("Vybrat nemocnici", output.getvalue())
 
     def test_scenario_selection_uses_numeric_choice(self):
         view = ConsoleView()
@@ -304,3 +334,4 @@ class TestConsoleView(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
